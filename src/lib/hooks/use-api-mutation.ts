@@ -14,6 +14,8 @@ interface Options<TVariables, TResult> {
   invalidate?: QueryKey[];
   successMessage?: string | ((result: TResult) => string);
   onSuccess?: (result: TResult, variables: TVariables) => void;
+  /** Reacción propia a un fallo, además del aviso estándar. */
+  onError?: (error: Error) => void;
 }
 
 /**
@@ -25,6 +27,7 @@ export function useApiMutation<TVariables, TResult>({
   invalidate = [],
   successMessage,
   onSuccess,
+  onError,
 }: Options<TVariables, TResult>) {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -47,6 +50,7 @@ export function useApiMutation<TVariables, TResult>({
     onError: (error) => {
       if (error instanceof ApiError && error.isUnauthorized) return;
       toast.error(error.message);
+      onError?.(error);
     },
   });
 }

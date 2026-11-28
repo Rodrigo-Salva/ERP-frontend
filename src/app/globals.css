@@ -173,24 +173,52 @@ select:not(:disabled) {
   }
 }
 
-/* Impresión: solo el recibo. El resto de la aplicación se oculta. */
+/*
+ * Impresión del recibo: una copia directa en <body> es lo único que se imprime. El resto se
+ * quita del flujo (no solo se oculta) para que un rollo térmico no avance en blanco.
+ */
+.print-root {
+  display: none;
+}
+@page ticket {
+  margin: 0;
+}
 @media print {
-  body * {
-    visibility: hidden;
+  body:has(> .print-root) {
+    background: #fff;
+    min-height: 0;
   }
-  .print-area,
-  .print-area * {
-    visibility: visible;
+  body:has(> .print-root) > :not(.print-root) {
+    display: none !important;
   }
-  .print-area {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
+  .print-root {
+    display: block;
     color: #000;
   }
-  dialog {
-    border: 0;
-    box-shadow: none;
+  /* Todo en negro: el gris sale tenue o no sale en una impresora térmica. */
+  .print-root * {
+    color: #000 !important;
+    border-color: #000 !important;
+  }
+  .print-root[data-paper='80'],
+  .print-root[data-paper='58'] {
+    page: ticket;
+    box-sizing: border-box;
+    padding: 2mm;
+    font-family: ui-monospace, 'Courier New', monospace;
+  }
+  .print-root[data-paper='80'] {
+    width: 72mm;
+  }
+  .print-root[data-paper='58'] {
+    width: 48mm;
+  }
+  .print-root[data-paper='80'] .receipt * {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .print-root[data-paper='58'] .receipt * {
+    font-size: 9px;
+    line-height: 1.3;
   }
 }

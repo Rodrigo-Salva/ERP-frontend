@@ -4,6 +4,8 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly requestId?: string,
+    /** Código estable del backend para los casos que la interfaz trata aparte. */
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -35,6 +37,7 @@ const FALLBACKS: Record<number, string> = {
 export async function toApiError(response: Response): Promise<ApiError> {
   let message: string | undefined;
   let requestId: string | undefined;
+  let code: string | undefined;
   try {
     const body: unknown = await response.json();
     if (body && typeof body === 'object') {
@@ -46,6 +49,8 @@ export async function toApiError(response: Response): Promise<ApiError> {
           .join('. ');
       const id = (body as { requestId?: unknown }).requestId;
       if (typeof id === 'string') requestId = id;
+      const rawCode = (body as { code?: unknown }).code;
+      if (typeof rawCode === 'string') code = rawCode;
     }
   } catch {
     // Cuerpo vacío o no JSON: se usa el mensaje genérico del estado.
@@ -54,5 +59,6 @@ export async function toApiError(response: Response): Promise<ApiError> {
     response.status,
     message || FALLBACKS[response.status] || 'Ocurrió un error inesperado.',
     requestId,
+    code,
   );
 }

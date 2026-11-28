@@ -51,6 +51,12 @@ export const acceptSchema = z.object({
   name: z.string().trim().min(1, 'Ingresa tu nombre').max(120),
 });
 
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Ingresa tu contraseña actual').max(128),
+  newPassword,
+});
+
+export type ChangePasswordInput = z.input<typeof changePasswordSchema>;
 export type LoginInput = z.input<typeof loginSchema>;
 export type LoginPayload = z.output<typeof loginSchema>;
 export type RegisterInput = z.input<typeof registerSchema>;

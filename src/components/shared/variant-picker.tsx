@@ -5,6 +5,7 @@ import { Search } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '@/lib/api/client';
 import type { Decimal, Page } from '@/lib/api/types';
+import { multiplyDecimal } from '@/lib/decimal';
 import { useDebounced } from '@/lib/hooks/use-debounced';
 import { Input } from '@/components/ui/forms/input';
 import { useOrganization } from '@/components/providers/organization-context';
@@ -18,6 +19,8 @@ interface VariantRow {
   price: Decimal;
   cost?: Decimal;
   product: { name: string };
+  presentations?: Array<{ id: string; name: string; factor: Decimal }>;
+  stock?: Decimal;
 }
 
 export interface PickedVariant {
@@ -26,7 +29,15 @@ export interface PickedVariant {
   label: string;
   price: Decimal;
   cost?: Decimal;
+  /** Si se eligió una caja o paquete en vez de la unidad. */
+  presentationId?: string;
+  factor?: Decimal;
+  /** Existencias en el almacén pedido. */
+  stock?: Decimal;
 }
+
+const trimZeros = (value: string) =>
+  value.includes('.') ? value.replace(/\.?0+$/, '') : value;
 
 const labelOf = (v: VariantRow) =>
   v.isDefault ? v.product.name : `${v.product.name} - ${v.name}`;
@@ -36,24 +47,57 @@ export function VariantPicker({
   onPick,
   placeholder = 'Buscar artículo por nombre, SKU o código',
   id,
+  withPresentations = false,
+  warehouseId,
 }: {
   onPick: (variant: PickedVariant) => void;
   placeholder?: string;
   id?: string;
+  /** Ofrece también cajas y paquetes; el resto de formularios trabaja en unidades. */
+  withPresentations?: boolean;
+  warehouseId?: string;
 }) {
   const { organizationId } = useOrganization();
   const [text, setText] = useState('');
   const q = useDebounced(text.trim(), 250);
   const results = useQuery({
-    queryKey: ['organizations', organizationId, 'variant-search', q],
+    queryKey: [
+      'organizations',
+      organizationId,
+      'variant-picker',
+      q,
+      warehouseId,
+    ],
     queryFn: ({ signal }) =>
       api.get<Page<VariantRow>>(`/organizations/${organizationId}/variants`, {
-        query: { q, limit: 10 },
+        query: { q, limit: 10, warehouseId },
         signal,
       }),
     enabled: q.length > 0,
     select: (page) => page.items,
     staleTime: 15_000,
+  });
+
+  const options: PickedVariant[] = (results.data ?? []).flatMap((v) => {
+    const unit = {
+      id: v.id,
+      sku: v.sku,
+      label: labelOf(v),
+      price: v.price,
+      cost: v.cost,
+      stock: v.stock,
+    };
+    return [
+      unit,
+      ...(withPresentations ? (v.presentations ?? []) : []).map((p) => ({
+        ...unit,
+        label: `${unit.label} (${p.name})`,
+        // El costo de una caja es el de sus unidades.
+        cost: v.cost ? trimZeros(multiplyDecimal(v.cost, p.factor)) : undefined,
+        presentationId: p.id,
+        factor: p.factor,
+      })),
+    ];
   });
 
   return (
@@ -74,26 +118,20 @@ export function VariantPicker({
       </div>
       {q ? (
         <ul className="max-h-48 divide-y divide-border overflow-y-auto rounded-md border border-border">
-          {results.data?.length ? (
-            results.data.map((variant) => (
-              <li key={variant.id}>
+          {options.length ? (
+            options.map((option) => (
+              <li key={`${option.id}:${option.presentationId ?? ''}`}>
                 <button
                   type="button"
                   className="w-full p-2 text-left text-sm hover:bg-muted"
                   onClick={() => {
-                    onPick({
-                      id: variant.id,
-                      sku: variant.sku,
-                      label: labelOf(variant),
-                      price: variant.price,
-                      cost: variant.cost,
-                    });
+                    onPick(option);
                     setText('');
                   }}
                 >
-                  <span className="font-medium">{labelOf(variant)}</span>{' '}
+                  <span className="font-medium">{option.label}</span>{' '}
                   <span className="text-xs text-muted-foreground">
-                    {variant.sku}
+                    {option.sku}
                   </span>
                 </button>
               </li>

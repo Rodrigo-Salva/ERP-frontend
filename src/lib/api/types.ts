@@ -105,4 +105,7 @@ export interface Customer {
   phone: string | null;
   consentAt: string;
   archivedAt: string | null;
+  creditLimit?: string | null;
+  /** Deuda al fiado. */
+  balance?: string;
 }
