@@ -19,7 +19,13 @@ interface VariantRow {
   price: Decimal;
   cost?: Decimal;
   product: { name: string };
-  presentations?: Array<{ id: string; name: string; factor: Decimal }>;
+  presentations?: Array<{
+    id: string;
+    name: string;
+    factor: Decimal;
+    barcode?: string | null;
+    price?: Decimal;
+  }>;
   stock?: Decimal;
 }
 
@@ -29,6 +35,8 @@ export interface PickedVariant {
   label: string;
   price: Decimal;
   cost?: Decimal;
+  /** Lo que lee el escáner: código de barras o, para la unidad, el SKU. */
+  code?: string;
   /** Si se eligió una caja o paquete en vez de la unidad. */
   presentationId?: string;
   factor?: Decimal;
@@ -86,6 +94,7 @@ export function VariantPicker({
       price: v.price,
       cost: v.cost,
       stock: v.stock,
+      code: v.barcode ?? v.sku,
     };
     return [
       unit,
@@ -94,6 +103,8 @@ export function VariantPicker({
         label: `${unit.label} (${p.name})`,
         // El costo de una caja es el de sus unidades.
         cost: v.cost ? trimZeros(multiplyDecimal(v.cost, p.factor)) : undefined,
+        price: p.price ?? unit.price,
+        code: p.barcode ?? undefined,
         presentationId: p.id,
         factor: p.factor,
       })),
