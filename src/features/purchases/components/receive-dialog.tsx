@@ -57,6 +57,7 @@ function Body({
 }) {
   const { organizationId, locale } = useOrganization();
   const idem = useIdempotency();
+  const [credit, setCredit] = useState(false);
   const pending = (lineId: string) => {
     const line = order.lines.find((l) => l.id === lineId)!;
     return subtractDecimal(line.quantity, line.received);
@@ -91,6 +92,7 @@ function Body({
   const mutation = useApiMutation({
     mutationFn: () => {
       const body = {
+        ...(credit ? { credit } : {}),
         lines: chosen.map(({ line, row }) => ({
           lineId: line.id,
           quantity: row.quantity,
@@ -162,6 +164,14 @@ function Body({
           </div>
         );
       })}
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={credit}
+          onChange={(e) => setCredit(e.target.checked)}
+        />
+        Compra al crédito: queda como deuda con {order.supplierName}
+      </label>
       <p className="text-xs text-muted-foreground">
         El costo recibido actualiza el costo promedio del inventario; las
         recepciones anteriores no cambian.
