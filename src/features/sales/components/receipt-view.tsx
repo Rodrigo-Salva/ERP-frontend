@@ -1,6 +1,6 @@
 'use client';
 
-import { Printer } from 'lucide-react';
+import { Printable } from '@/components/shared/printable';
 import { useOrganization } from '@/components/providers/organization-context';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/overlays/dialog';
@@ -10,14 +10,21 @@ import { useReceipt } from '../hooks';
 import type { Sale } from '../types';
 
 /** Recibo imprimible. No es un comprobante fiscal: así lo indica el propio documento. */
-export function ReceiptView({ sale }: { sale: Sale }) {
+export function ReceiptView({
+  sale,
+  printing = false,
+}: {
+  sale: Sale;
+  /** Copia para la impresora: sin nombre accesible, para no duplicar el recibo. */
+  printing?: boolean;
+}) {
   const { money, dateTime, locale } = useOrganization();
   const store = sale.storeSnapshot;
 
   return (
     <article
-      className="print-area space-y-3 text-sm"
-      aria-label={`Recibo ${sale.folio ?? ''}`}
+      className="receipt space-y-3 text-sm"
+      aria-label={printing ? undefined : `Recibo ${sale.folio ?? ''}`}
     >
       <header className="text-center">
         <h3 className="text-base font-semibold">{store.name}</h3>
@@ -81,6 +88,9 @@ export function ReceiptView({ sale }: { sale: Sale }) {
           />
         ))}
         <Row label="Cambio" value={money(sale.change)} />
+        {sale.credit && /[1-9]/.test(sale.credit) ? (
+          <Row label="Al fiado" value={money(sale.credit)} strong />
+        ) : null}
       </dl>
       <p className="text-center text-xs text-muted-foreground">
         Recibo interno. No es un comprobante fiscal certificado.
@@ -129,16 +139,17 @@ export function ReceiptDialog({
     >
       <QueryState query={query}>
         {(sale) => (
-          <div className="space-y-4">
+          <Printable
+            copy={<ReceiptView sale={sale} printing />}
+            actions={
+              <>
+                {footer}
+                <Button onClick={onClose}>Cerrar</Button>
+              </>
+            }
+          >
             <ReceiptView sale={sale} />
-            <div className="flex flex-wrap justify-end gap-2 print:hidden">
-              <Button variant="outline" onClick={() => window.print()}>
-                <Printer aria-hidden className="size-4" /> Imprimir
-              </Button>
-              {footer}
-              <Button onClick={onClose}>Cerrar</Button>
-            </div>
-          </div>
+          </Printable>
         )}
       </QueryState>
     </Dialog>

@@ -8,6 +8,7 @@ import { Dialog } from '@/components/ui/overlays/dialog';
 import { LoadingBlock } from '@/components/ui/data/query-state';
 import { Input } from '@/components/ui/forms/input';
 import { Select } from '@/components/ui/forms/select';
+import { ApiError } from '@/lib/api/errors';
 import { useApiMutation } from '@/lib/hooks/use-api-mutation';
 import {
   addDecimal,
@@ -19,7 +20,7 @@ import {
 import { useIdempotency } from '@/lib/hooks/use-idempotency';
 import { cashKeys } from '@/lib/queries/cash';
 import { usePaymentMethods } from '@/lib/queries/reference';
-import { confirmSale } from '../api';
+import { confirmSale, variantSearchKey } from '../api';
 import type { Sale } from '../types';
 
 interface PaymentRow {
@@ -32,12 +33,15 @@ interface CheckoutDialogProps {
   draft: Sale | null;
   onClose: () => void;
   onPaid: (sale: Sale) => void;
+  /** El total dejó de coincidir con el servidor: hay que preparar el cobro de nuevo. */
+  onTotalChanged: () => void;
 }
 
 export function CheckoutDialog({
   draft,
   onClose,
   onPaid,
+  onTotalChanged,
 }: CheckoutDialogProps) {
   return (
     <Dialog
@@ -54,6 +58,7 @@ export function CheckoutDialog({
             draft={draft}
             onCancel={requestClose}
             onPaid={onPaid}
+            onTotalChanged={onTotalChanged}
           />
         ) : null
       }
@@ -65,16 +70,19 @@ function CheckoutBody({
   draft,
   onCancel,
   onPaid,
+  onTotalChanged,
 }: {
   draft: Sale;
   onCancel: () => void;
   onPaid: (sale: Sale) => void;
+  onTotalChanged: () => void;
 }) {
   const { organizationId, money } = useOrganization();
   const methods = usePaymentMethods(organizationId);
   const idem = useIdempotency();
   const active = methods.data?.filter((m) => !m.archivedAt) ?? [];
   const [rows, setRows] = useState<PaymentRow[]>([]);
+  const [credit, setCredit] = useState(false);
 
   // Primera fila por defecto: efectivo (o el primer método) por el total exacto.
   const effective: PaymentRow[] =
@@ -87,7 +95,11 @@ function CheckoutBody({
           },
         ];
 
-  const valid = effective.every(
+  // Al fiado, una fila vacía o en cero significa que no paga nada por ese medio.
+  const paying = credit
+    ? effective.filter((r) => /[^0.]/.test(r.amount))
+    : effective;
+  const valid = paying.every(
     (r) =>
       r.methodId && isDecimal(r.amount) && compareDecimal(r.amount, '0') > 0,
   );
@@ -96,7 +108,8 @@ function CheckoutBody({
     '0',
   );
   const diff = subtractDecimal(tendered, draft.total); // >=0 sobra (cambio), <0 falta
-  const enough = compareDecimal(diff, '0') >= 0;
+  const onCredit = credit && compareDecimal(diff, '0') < 0;
+  const enough = onCredit || compareDecimal(diff, '0') >= 0;
   const methodOf = (id: string) => active.find((m) => m.id === id);
   const cashTendered = effective
     .filter((r) => methodOf(r.methodId)?.isCash && isDecimal(r.amount))
@@ -113,7 +126,7 @@ function CheckoutBody({
 
   const mutation = useApiMutation({
     mutationFn: () => {
-      const payments = effective.map((r) => ({
+      const payments = paying.map((r) => ({
         methodId: r.methodId,
         amount: r.amount,
       }));
@@ -121,14 +134,22 @@ function CheckoutBody({
         organizationId,
         draft.id,
         payments,
-        idem.keyFor({ id: draft.id, payments }),
+        draft.total,
+        idem.keyFor({ id: draft.id, payments, onCredit }),
+        onCredit,
       );
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 'SALE_TOTAL_CHANGED')
+        onTotalChanged();
     },
     invalidate: [
       ['organizations', organizationId, 'sales'],
       ['organizations', organizationId, 'inventory'],
       ['organizations', organizationId, 'dashboard'],
+      variantSearchKey(organizationId), // las existencias mostradas cambiaron
       cashKeys.all(organizationId),
+      ['organizations', organizationId, 'customers'],
     ],
     onSuccess: (sale) => {
       idem.renew();
@@ -207,16 +228,37 @@ function CheckoutBody({
         ) : null}
       </fieldset>
 
+      {draft.customerId ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={credit}
+            onChange={(e) => {
+              setCredit(e.target.checked);
+              // Se empieza sin pago: el cajero anota solo lo que reciba ahora.
+              setRows(
+                e.target.checked && effective[0]
+                  ? [{ ...effective[0], amount: '0' }]
+                  : [],
+              );
+            }}
+          />
+          Dejar el saldo al fiado
+        </label>
+      ) : null}
+
       <p className="text-sm" aria-live="polite">
         {!valid
           ? 'Revisa los importes de pago.'
           : !enough
             ? `Faltan ${money(negateDecimal(diff))}`
-            : !changeOk
-              ? 'El excedente solo puede devolverse si se recibió en efectivo.'
-              : compareDecimal(diff, '0') > 0
-                ? `Cambio a entregar: ${money(diff)}`
-                : 'Pago exacto.'}
+            : onCredit
+              ? `Quedará al fiado: ${money(negateDecimal(diff))}`
+              : !changeOk
+                ? 'El excedente solo puede devolverse si se recibió en efectivo.'
+                : compareDecimal(diff, '0') > 0
+                  ? `Cambio a entregar: ${money(diff)}`
+                  : 'Pago exacto.'}
       </p>
 
       <div className="flex justify-end gap-2">

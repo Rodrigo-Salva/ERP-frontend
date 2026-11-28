@@ -29,6 +29,8 @@ export interface Expense {
 }
 
 export const MOVEMENT_LABELS: Record<string, string> = {
+  CREDIT_PAYMENT: 'Abono de cliente',
+  CREDIT_PAYMENT_VOID: 'Anulación de abono',
   SALE: 'Cobro de venta',
   REFUND: 'Reembolso',
   EXPENSE: 'Gasto',

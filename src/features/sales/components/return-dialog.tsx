@@ -216,6 +216,12 @@ function Body({
         </label>
       )}
 
+      {sale.credit && /[1-9]/.test(sale.credit) ? (
+        <p role="status" className="text-sm">
+          Esta venta tuvo fiado: la devolución descuenta primero la deuda
+          pendiente y solo se reembolsa el resto.
+        </p>
+      ) : null}
       <FormField id="refund-method" label="Método de reembolso">
         <Select
           id="refund-method"

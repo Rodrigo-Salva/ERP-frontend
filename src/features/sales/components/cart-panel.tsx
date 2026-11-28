@@ -5,10 +5,14 @@ import type { Dispatch } from 'react';
 import { useOrganization } from '@/components/providers/organization-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/forms/input';
+import { formatQuantity } from '@/lib/money';
 import {
+  effectivePrice,
   estimateSubtotal,
+  exceedsStock,
   isCartValid,
   isLineValid,
+  lineKey,
   type CartAction,
   type CartLine,
 } from '../cart';
@@ -18,6 +22,8 @@ interface CartPanelProps {
   dispatch: Dispatch<CartAction>;
   onCheckout: () => void;
   busy: boolean;
+  onHold: () => void;
+  onQuote: () => void;
 }
 
 export function CartPanel({
@@ -25,8 +31,10 @@ export function CartPanel({
   dispatch,
   onCheckout,
   busy,
+  onHold,
+  onQuote,
 }: CartPanelProps) {
-  const { money } = useOrganization();
+  const { money, locale } = useOrganization();
 
   if (cart.length === 0)
     return (
@@ -50,31 +58,37 @@ export function CartPanel({
           const valid = isLineValid(line);
           return (
             <li
-              key={line.variantId}
+              key={lineKey(line)}
               className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem] gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_5rem_5rem_2.5rem] sm:items-end"
             >
               <div className="col-span-3 min-w-0 sm:col-span-1 sm:self-center">
                 <p className="font-medium break-words">{line.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {line.sku} · {money(line.price)} c/u
+                  {line.sku} · {money(effectivePrice(line))} c/u
+                  {effectivePrice(line) !== line.price ? ' (por mayor)' : ''}
                 </p>
+                {exceedsStock(line) ? (
+                  <p role="status" className="mt-1 text-xs text-danger">
+                    Stock disponible: {formatQuantity(line.stock!, locale)}
+                  </p>
+                ) : null}
               </div>
               <div>
                 <label
                   className="mb-1 block text-xs text-muted-foreground"
-                  htmlFor={`qty-${line.variantId}`}
+                  htmlFor={`qty-${lineKey(line)}`}
                 >
                   Cantidad<span className="sr-only"> de {line.name}</span>
                 </label>
                 <Input
-                  id={`qty-${line.variantId}`}
+                  id={`qty-${lineKey(line)}`}
                   inputMode="decimal"
                   value={line.quantity}
                   aria-invalid={!valid}
                   onChange={(e) =>
                     dispatch({
                       type: 'quantity',
-                      variantId: line.variantId,
+                      key: lineKey(line),
                       quantity: e.target.value,
                     })
                   }
@@ -84,12 +98,12 @@ export function CartPanel({
               <div>
                 <label
                   className="mb-1 block text-xs whitespace-nowrap text-muted-foreground"
-                  htmlFor={`disc-${line.variantId}`}
+                  htmlFor={`disc-${lineKey(line)}`}
                 >
                   Descuento %<span className="sr-only"> de {line.name}</span>
                 </label>
                 <Input
-                  id={`disc-${line.variantId}`}
+                  id={`disc-${lineKey(line)}`}
                   inputMode="decimal"
                   value={line.discountRate}
                   aria-invalid={!valid}
@@ -97,7 +111,7 @@ export function CartPanel({
                   onChange={(e) =>
                     dispatch({
                       type: 'discount',
-                      variantId: line.variantId,
+                      key: lineKey(line),
                       discountRate: e.target.value,
                     })
                   }
@@ -109,9 +123,7 @@ export function CartPanel({
                 size="sm"
                 className="h-11 self-end px-2 text-muted-foreground hover:text-danger"
                 aria-label={`Quitar ${line.name}`}
-                onClick={() =>
-                  dispatch({ type: 'remove', variantId: line.variantId })
-                }
+                onClick={() => dispatch({ type: 'remove', key: lineKey(line) })}
               >
                 <Trash2 aria-hidden className="size-4" />
               </Button>
@@ -133,13 +145,23 @@ export function CartPanel({
           Sin descuentos ni impuestos. Verás el total final antes de confirmar
           el pago.
         </p>
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           <Button
             variant="outline"
             onClick={() => dispatch({ type: 'clear' })}
             disabled={busy}
           >
             Vaciar
+          </Button>
+          <Button variant="outline" onClick={onHold} disabled={busy}>
+            En espera
+          </Button>
+          <Button
+            variant="outline"
+            onClick={onQuote}
+            disabled={busy || !isCartValid(cart)}
+          >
+            Cotizar
           </Button>
           <Button
             className="flex-1"

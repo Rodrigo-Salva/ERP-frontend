@@ -1,6 +1,6 @@
 import { api, newIdempotencyKey } from '@/lib/api/client';
 import type { Decimal, ListParams, Page } from '@/lib/api/types';
-import type { Sale, VariantHit } from './types';
+import type { Quote, Sale, VariantHit } from './types';
 
 const base = (o: string) => `/organizations/${o}`;
 
@@ -9,30 +9,58 @@ export const salesKey = (o: string, params?: ListParams) =>
 export const saleKey = (o: string, id: string) =>
   ['organizations', o, 'sale', id] as const;
 
-export const searchVariants = (o: string, q: string, signal?: AbortSignal) =>
+export const searchVariants = (
+  o: string,
+  q: string,
+  warehouseId?: string,
+  signal?: AbortSignal,
+) =>
   api.get<Page<VariantHit>>(`${base(o)}/variants`, {
-    query: { q, limit: 20 },
+    query: { q, limit: 20, warehouseId },
     signal,
   });
+
+export const variantSearchKey = (o: string) =>
+  ['organizations', o, 'variant-search'] as const;
 
 export interface DraftBody {
   warehouseId: string;
   cashSessionId: string;
   customerId?: string;
-  lines: Array<{ variantId: string; quantity: string; discountRate: string }>;
+  lines: Array<{
+    variantId: string;
+    presentationId?: string;
+    quantity: string;
+    discountRate: string;
+  }>;
 }
 
 export const createDraft = (o: string, body: DraftBody) =>
   api.post<Sale>(`${base(o)}/sales`, { body });
 
+export const quotesKey = (o: string) => ['organizations', o, 'quotes'] as const;
+
+export const createQuote = (
+  o: string,
+  body: Omit<DraftBody, 'cashSessionId'>,
+) => api.post<Quote>(`${base(o)}/quotes`, { body });
+
+export const fetchQuotes = (o: string, signal?: AbortSignal) =>
+  api.get<Page<Quote>>(`${base(o)}/quotes`, {
+    query: { limit: 20 },
+    signal,
+  });
+
 export const confirmSale = (
   o: string,
   id: string,
   payments: Array<{ methodId: string; amount: Decimal }>,
+  expectedTotal: Decimal,
   idempotencyKey = newIdempotencyKey(),
+  credit = false,
 ) =>
   api.post<Sale>(`${base(o)}/sales/${id}/confirm`, {
-    body: { payments },
+    body: { payments, expectedTotal, ...(credit ? { credit } : {}) },
     idempotencyKey,
   });
 

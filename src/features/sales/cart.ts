@@ -1,32 +1,68 @@
-import { addDecimal, isDecimal, multiplyDecimal } from '@/lib/decimal';
+import {
+  addDecimal,
+  compareDecimal,
+  isDecimal,
+  multiplyDecimal,
+} from '@/lib/decimal';
 import type { Decimal } from '@/lib/api/types';
 
 export interface CartLine {
   variantId: string;
+  presentationId?: string;
+  factor?: Decimal;
   sku: string;
   name: string;
   price: Decimal;
+  wholesalePrice?: Decimal;
+  wholesaleMinQty?: Decimal;
   quantity: string;
   discountRate: string;
+  /** Existencias vistas al añadirlo; solo para avisar, el servidor decide. */
+  stock?: Decimal;
 }
 
 export type CartAction =
   | { type: 'add'; line: Omit<CartLine, 'quantity' | 'discountRate'> }
-  | { type: 'quantity'; variantId: string; quantity: string }
-  | { type: 'discount'; variantId: string; discountRate: string }
-  | { type: 'remove'; variantId: string }
+  | { type: 'quantity'; key: string; quantity: string }
+  | { type: 'discount'; key: string; discountRate: string }
+  | { type: 'remove'; key: string }
+  | {
+      type: 'reprice';
+      lines: Array<{ variantId: string; factor?: Decimal; price: Decimal }>;
+    }
+  | { type: 'load'; lines: CartLine[] }
   | { type: 'clear' };
+
+/** Precio que corresponde a la cantidad actual; el servidor lo confirma al cobrar. */
+export const effectivePrice = (line: CartLine): Decimal =>
+  line.wholesalePrice &&
+  line.wholesaleMinQty &&
+  isDecimal(line.quantity) &&
+  compareDecimal(line.quantity, line.wholesaleMinQty) >= 0
+    ? line.wholesalePrice
+    : line.price;
+
+/** La unidad y cada presentación de un artículo son líneas distintas. */
+export const lineKey = (line: {
+  variantId: string;
+  presentationId?: string;
+}): string =>
+  line.presentationId
+    ? `${line.variantId}:${line.presentationId}`
+    : line.variantId;
 
 /** Reductor puro del carrito; agregar un artículo ya presente suma una unidad. */
 export function cartReducer(state: CartLine[], action: CartAction): CartLine[] {
   switch (action.type) {
     case 'add': {
-      const existing = state.find((l) => l.variantId === action.line.variantId);
+      const key = lineKey(action.line);
+      const existing = state.find((l) => lineKey(l) === key);
       if (existing)
         return state.map((l) =>
-          l.variantId === existing.variantId
+          lineKey(l) === key
             ? {
                 ...l,
+                stock: action.line.stock,
                 quantity: addDecimal(
                   isDecimal(l.quantity) ? l.quantity : '0',
                   '1',
@@ -38,18 +74,31 @@ export function cartReducer(state: CartLine[], action: CartAction): CartLine[] {
     }
     case 'quantity':
       return state.map((l) =>
-        l.variantId === action.variantId
-          ? { ...l, quantity: action.quantity }
-          : l,
+        lineKey(l) === action.key ? { ...l, quantity: action.quantity } : l,
       );
     case 'discount':
       return state.map((l) =>
-        l.variantId === action.variantId
+        lineKey(l) === action.key
           ? { ...l, discountRate: action.discountRate }
           : l,
       );
     case 'remove':
-      return state.filter((l) => l.variantId !== action.variantId);
+      return state.filter((l) => lineKey(l) !== action.key);
+    case 'reprice':
+      return state.map((l) => {
+        const price = action.lines.find(
+          (n) =>
+            n.variantId === l.variantId &&
+            compareDecimal(n.factor ?? '1', l.factor ?? '1') === 0,
+        )?.price;
+        if (!price) return l;
+        // El servidor devuelve el precio aplicado: por mayor o normal según la cantidad.
+        return effectivePrice(l) === l.price
+          ? { ...l, price }
+          : { ...l, wholesalePrice: price };
+      });
+    case 'load':
+      return action.lines;
     case 'clear':
       return [];
   }
@@ -64,6 +113,14 @@ export const isLineValid = (line: CartLine): boolean =>
   /[1-9]/.test(line.quantity) &&
   RATE.test(line.discountRate);
 
+export const exceedsStock = (line: CartLine): boolean =>
+  line.stock !== undefined &&
+  isLineValid(line) &&
+  compareDecimal(
+    multiplyDecimal(line.quantity, line.factor ?? '1'),
+    line.stock,
+  ) > 0;
+
 export const isCartValid = (cart: CartLine[]): boolean =>
   cart.length > 0 && cart.every(isLineValid);
 
@@ -75,7 +132,7 @@ export function estimateSubtotal(cart: CartLine[]): Decimal {
   return cart.reduce(
     (sum, line) =>
       isLineValid(line)
-        ? addDecimal(sum, multiplyDecimal(line.price, line.quantity))
+        ? addDecimal(sum, multiplyDecimal(effectivePrice(line), line.quantity))
         : sum,
     '0',
   );

@@ -1,8 +1,9 @@
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useReducer, useState } from 'react';
 import { ShoppingBag } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/data/badge';
 import { useOrganization } from '@/components/providers/organization-context';
 import { Select } from '@/components/ui/forms/select';
@@ -11,11 +12,14 @@ import { ErrorBlock, LoadingBlock } from '@/components/ui/data/query-state';
 import { PageHeader } from '@/components/ui/page-header';
 import type { CashSession } from '@/lib/queries/cash';
 import { useCustomers, useWarehouses } from '@/lib/queries/reference';
-import { cancelSale, createDraft } from '../api';
+import { cancelSale, createDraft, createQuote, quotesKey } from '../api';
 import { cartReducer } from '../cart';
-import { variantLabel, type Sale } from '../types';
+import type { Quote, Sale } from '../types';
 import { CartPanel } from './cart-panel';
+import { useHeldSales, type HeldSale } from '../held';
 import { CheckoutDialog } from './checkout-dialog';
+import { HeldSales } from './held-sales';
+import { QuotesDialog } from './quotes-dialog';
 import { ProductSearch } from './product-search';
 import { ReceiptDialog } from './receipt-view';
 
@@ -30,6 +34,76 @@ export function PosView({ session }: { session: CashSession }) {
   const [draft, setDraft] = useState<Sale | null>(null);
   const [receiptId, setReceiptId] = useState<string | null>(null);
 
+  const held = useHeldSales(`${organizationId}:${session.branchId}`);
+
+  function hold() {
+    if (cart.length === 0) return;
+    const customer = customers.data?.find((c) => c.id === customerId);
+    held.add({ lines: cart, customerId, customerName: customer?.name });
+    dispatch({ type: 'clear' });
+    setCustomerId('');
+  }
+
+  // Si hay una venta a medias, se guarda antes para no perderla.
+  function resume(sale: HeldSale) {
+    held.remove(sale.id);
+    hold();
+    dispatch({ type: 'load', lines: sale.lines });
+    setCustomerId(sale.customerId);
+  }
+
+  const queryClient = useQueryClient();
+  const [quotes, setQuotes] = useState<{ initial: Quote | null } | null>(null);
+
+  const quote = useMutation({
+    mutationFn: () =>
+      createQuote(organizationId, {
+        warehouseId: warehouse!.id,
+        customerId: customerId || undefined,
+        lines: cartLines(),
+      }),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({
+        queryKey: quotesKey(organizationId),
+      });
+      setQuotes({
+        initial: {
+          ...created,
+          customer: customers.data?.find((c) => c.id === created.customerId),
+        },
+      });
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  function loadQuote(selected: Quote) {
+    setQuotes(null);
+    hold(); // no se pierde la venta que estaba a medias
+    dispatch({
+      type: 'load',
+      lines: selected.lines.map((l) => ({
+        variantId: l.variantId,
+        presentationId: l.presentationId,
+        factor: l.presentationId ? l.factor : undefined,
+        sku: l.sku,
+        name: l.name,
+        price: l.price,
+        quantity: l.quantity,
+        discountRate: l.discountRate,
+      })),
+    });
+    setCustomerId(selected.customerId ?? '');
+  }
+
+  function cartLines() {
+    return cart.map((l) => ({
+      variantId: l.variantId,
+      presentationId: l.presentationId,
+      quantity: l.quantity,
+      discountRate: l.discountRate,
+    }));
+  }
+
   const warehouse = warehouses.data?.find(
     (w) => w.branchId === session.branchId,
   );
@@ -40,28 +114,38 @@ export function PosView({ session }: { session: CashSession }) {
         warehouseId: warehouse!.id,
         cashSessionId: session.id,
         customerId: customerId || undefined,
-        lines: cart.map((l) => ({
-          variantId: l.variantId,
-          quantity: l.quantity,
-          discountRate: l.discountRate,
-        })),
+        lines: cartLines(),
       }),
     onSuccess: setDraft,
     onError: (error) => toast.error(error.message),
   });
 
+  async function discard(saleId: string) {
+    try {
+      await cancelSale(organizationId, saleId, { reason: 'Cobro cancelado' });
+    } catch {
+      // Un borrador sin confirmar no afecta stock ni caja; si falla, queda inofensivo.
+    }
+  }
+
+  // Cambió un precio o el impuesto: se rehace el borrador con los importes vigentes, se
+  // actualiza el carrito y el cobro se muestra de nuevo para que el cajero lo revise.
+  async function repriceDraft() {
+    const stale = draft;
+    try {
+      const fresh = await prepare.mutateAsync();
+      dispatch({ type: 'reprice', lines: fresh.lines });
+    } catch {
+      setDraft(null); // el aviso ya lo muestra la mutación
+    }
+    if (stale) await discard(stale.id);
+  }
+
   // Descartar el cobro sin pagar: el borrador se anula para no dejar documentos huérfanos.
   async function discardDraft() {
     const current = draft;
     setDraft(null);
-    if (!current) return;
-    try {
-      await cancelSale(organizationId, current.id, {
-        reason: 'Cobro cancelado',
-      });
-    } catch {
-      // Un borrador sin confirmar no afecta stock ni caja; si falla, queda inofensivo.
-    }
+    if (current) await discard(current.id);
   }
 
   if (warehouses.isPending || customers.isPending) return <LoadingBlock />;
@@ -89,7 +173,17 @@ export function PosView({ session }: { session: CashSession }) {
       <PageHeader
         title="Punto de venta"
         description={`Almacén: ${warehouse.name}`}
-        actions={<Badge tone="success">Caja abierta</Badge>}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => setQuotes({ initial: null })}
+            >
+              Cotizaciones
+            </Button>
+            <Badge tone="success">Caja abierta</Badge>
+          </>
+        }
       />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <section
@@ -98,14 +192,20 @@ export function PosView({ session }: { session: CashSession }) {
         >
           <h2 className="font-semibold">Añadir productos</h2>
           <ProductSearch
-            onPick={(variant) =>
+            warehouseId={warehouse.id}
+            onPick={(option) =>
               dispatch({
                 type: 'add',
                 line: {
-                  variantId: variant.id,
-                  sku: variant.sku,
-                  name: variantLabel(variant),
-                  price: variant.price,
+                  variantId: option.variantId,
+                  presentationId: option.presentationId,
+                  factor: option.factor,
+                  sku: option.sku,
+                  name: option.label,
+                  price: option.price,
+                  stock: option.stock,
+                  wholesalePrice: option.wholesalePrice,
+                  wholesaleMinQty: option.wholesaleMinQty,
                 },
               })
             }
@@ -148,6 +248,14 @@ export function PosView({ session }: { session: CashSession }) {
             dispatch={dispatch}
             busy={prepare.isPending}
             onCheckout={() => prepare.mutate()}
+            onHold={hold}
+            onQuote={() => quote.mutate()}
+          />
+          <HeldSales
+            sales={held.sales}
+            busy={prepare.isPending}
+            onResume={resume}
+            onDiscard={held.remove}
           />
         </section>
       </div>
@@ -155,12 +263,19 @@ export function PosView({ session }: { session: CashSession }) {
       <CheckoutDialog
         draft={draft}
         onClose={() => void discardDraft()}
+        onTotalChanged={() => void repriceDraft()}
         onPaid={(sale) => {
           setDraft(null);
           setReceiptId(sale.id);
           dispatch({ type: 'clear' });
           setCustomerId('');
         }}
+      />
+      <QuotesDialog
+        open={quotes !== null}
+        initial={quotes?.initial ?? null}
+        onClose={() => setQuotes(null)}
+        onUse={loadQuote}
       />
       <ReceiptDialog saleId={receiptId} onClose={() => setReceiptId(null)} />
     </>

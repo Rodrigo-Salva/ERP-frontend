@@ -1,13 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ListParams } from '@/lib/api/types';
 import { useDebounced } from '@/lib/hooks/use-debounced';
-import { fetchReceipt, fetchSales, salesKey, searchVariants } from './api';
+import {
+  fetchReceipt,
+  fetchSales,
+  salesKey,
+  searchVariants,
+  variantSearchKey,
+} from './api';
 
-export function useVariantSearch(organizationId: string, text: string) {
+export function useVariantSearch(
+  organizationId: string,
+  text: string,
+  warehouseId?: string,
+) {
   const q = useDebounced(text.trim(), 250);
   return useQuery({
-    queryKey: ['organizations', organizationId, 'variant-search', q],
-    queryFn: ({ signal }) => searchVariants(organizationId, q, signal),
+    queryKey: [...variantSearchKey(organizationId), q, warehouseId],
+    queryFn: ({ signal }) =>
+      searchVariants(organizationId, q, warehouseId, signal),
     enabled: q.length > 0,
     select: (page) => page.items,
     staleTime: 15_000,

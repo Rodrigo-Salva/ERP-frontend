@@ -6,12 +6,15 @@ import { useRef, useState } from 'react';
 import { useOrganization } from '@/components/providers/organization-context';
 import { Input } from '@/components/ui/forms/input';
 import { useToast } from '@/components/ui/overlays/toast';
-import { searchVariants } from '../api';
+import { formatQuantity } from '@/lib/money';
+import { searchVariants, variantSearchKey } from '../api';
 import { useVariantSearch } from '../hooks';
-import { variantLabel, type VariantHit } from '../types';
+import { saleOptions, type SaleOption } from '../types';
 
 interface ProductSearchProps {
-  onPick: (variant: VariantHit) => void;
+  onPick: (option: SaleOption) => void;
+  /** Almacén del que se vende; con él se muestran las existencias. */
+  warehouseId?: string;
 }
 
 /**
@@ -19,16 +22,16 @@ interface ProductSearchProps {
  * teclado y terminan con Enter: si el texto coincide exactamente con un código o SKU, el
  * artículo se agrega al instante.
  */
-export function ProductSearch({ onPick }: ProductSearchProps) {
-  const { organizationId, money } = useOrganization();
+export function ProductSearch({ onPick, warehouseId }: ProductSearchProps) {
+  const { organizationId, money, locale } = useOrganization();
   const queryClient = useQueryClient();
   const toast = useToast();
   const [text, setText] = useState('');
   const input = useRef<HTMLInputElement>(null);
-  const results = useVariantSearch(organizationId, text);
+  const results = useVariantSearch(organizationId, text, warehouseId);
 
-  function pick(variant: VariantHit) {
-    onPick(variant);
+  function pick(option: SaleOption) {
+    onPick(option);
     setText('');
     input.current?.focus();
   }
@@ -37,18 +40,23 @@ export function ProductSearch({ onPick }: ProductSearchProps) {
     const q = text.trim();
     if (!q) return;
     const page = await queryClient.fetchQuery({
-      queryKey: ['organizations', organizationId, 'variant-search', q],
-      queryFn: ({ signal }) => searchVariants(organizationId, q, signal),
+      queryKey: [...variantSearchKey(organizationId), q, warehouseId],
+      queryFn: ({ signal }) =>
+        searchVariants(organizationId, q, warehouseId, signal),
       staleTime: 15_000,
     });
-    const exact = page.items.filter(
-      (v) => v.barcode === q || v.sku.toLowerCase() === q.toLowerCase(),
+    const options = page.items.flatMap(saleOptions);
+    // El código identifica una opción; el SKU, siempre la unidad.
+    const exact = options.filter(
+      (o) =>
+        o.barcode === q ||
+        (!o.presentationId && o.sku.toLowerCase() === q.toLowerCase()),
     );
     const only =
       exact.length === 1
         ? exact[0]
-        : page.items.length === 1
-          ? page.items[0]
+        : options.length === 1
+          ? options[0]
           : undefined;
     if (only) pick(only);
   }
@@ -91,23 +99,27 @@ export function ProductSearch({ onPick }: ProductSearchProps) {
           ) : results.isFetching && !results.data ? (
             <li className="p-3 text-sm text-muted-foreground">Buscando…</li>
           ) : results.data && results.data.length > 0 ? (
-            results.data.map((variant) => (
-              <li key={variant.id}>
+            results.data.flatMap(saleOptions).map((option) => (
+              <li key={`${option.variantId}:${option.presentationId ?? ''}`}>
                 <button
                   type="button"
-                  onClick={() => pick(variant)}
+                  onClick={() => pick(option)}
                   className="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-muted"
                 >
                   <span>
-                    <span className="block font-medium">
-                      {variantLabel(variant)}
-                    </span>
+                    <span className="block font-medium">{option.label}</span>
                     <span className="text-xs text-muted-foreground">
-                      {variant.sku}
-                      {variant.barcode ? ` · ${variant.barcode}` : ''}
+                      {option.sku}
+                      {option.barcode ? ` · ${option.barcode}` : ''}
+                      {option.stock === undefined
+                        ? ''
+                        : /[1-9]/.test(option.stock) &&
+                            !option.stock.startsWith('-')
+                          ? ` · Stock: ${formatQuantity(option.stock, locale)}`
+                          : ' · Sin stock'}
                     </span>
                   </span>
-                  <span className="tabular-nums">{money(variant.price)}</span>
+                  <span className="tabular-nums">{money(option.price)}</span>
                 </button>
               </li>
             ))
