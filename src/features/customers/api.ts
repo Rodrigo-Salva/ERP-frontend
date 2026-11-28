@@ -20,7 +20,44 @@ export interface CustomerBody {
   phone?: string | null;
   consent?: true;
   archived?: boolean;
+  creditLimit?: string | null;
 }
+
+export interface Account {
+  balance: string;
+  creditLimit: string | null;
+  entries: Array<{
+    id: string;
+    kind: 'SALE' | 'RETURN' | 'PAYMENT' | 'VOID';
+    /** Solo en abonos: ya tiene su anulación. */
+    voided?: boolean;
+    at: string;
+    detail: string;
+    amount: string;
+  }>;
+}
+
+export const fetchAccount = (o: string, id: string, signal?: AbortSignal) =>
+  api.get<Account>(`${base(o)}/${id}/account`, { signal });
+
+export const voidPayment = (
+  o: string,
+  id: string,
+  paymentId: string,
+  body: { cashSessionId: string; reason: string },
+  idempotencyKey: string,
+) =>
+  api.post<unknown>(`${base(o)}/${id}/payments/${paymentId}/void`, {
+    body,
+    idempotencyKey,
+  });
+
+export const payAccount = (
+  o: string,
+  id: string,
+  body: { amount: string; methodId: string; cashSessionId: string },
+  idempotencyKey: string,
+) => api.post<unknown>(`${base(o)}/${id}/payments`, { body, idempotencyKey });
 
 export const saveCustomer = (o: string, body: CustomerBody, id?: string) =>
   id

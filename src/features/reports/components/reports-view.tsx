@@ -191,6 +191,24 @@ function SalesTab({ filters }: { filters: ReportFilters }) {
                 value={money(r.averageTicket)}
                 hint={`Descuentos ${money(r.discount)} · impuestos netos ${money(r.netTax)}`}
               />
+              {r.profit !== undefined && r.cost !== undefined ? (
+                <>
+                  <Stat
+                    label="Costo de lo vendido"
+                    value={money(r.cost)}
+                    hint="Incluye lo devuelto dañado"
+                  />
+                  <Stat
+                    label="Ganancia"
+                    value={money(r.profit)}
+                    hint={
+                      Number(r.netSalesExcludingTax) > 0
+                        ? `Margen ${((Number(r.profit) / Number(r.netSalesExcludingTax)) * 100).toFixed(1)} % · sin restar gastos`
+                        : 'Sin restar gastos'
+                    }
+                  />
+                </>
+              ) : null}
             </div>
             <ChartCard
               title="Ventas por día"
@@ -259,7 +277,7 @@ function SalesTab({ filters }: { filters: ReportFilters }) {
                       )
                       .slice(0, 5)
                       .map((p) => ({
-                        key: p.variantId,
+                        key: `${p.variantId}-${p.name}`,
                         label: shortLabel(p.name),
                         title: `${p.name} (${p.sku})`,
                         value: Number(p.total ?? 0),
@@ -286,7 +304,7 @@ function SalesTab({ filters }: { filters: ReportFilters }) {
                 </THead>
                 <tbody>
                   {r.topProducts.map((p) => (
-                    <TR key={p.variantId}>
+                    <TR key={`${p.variantId}-${p.name}`}>
                       <TD>
                         {p.name}{' '}
                         <span className="text-xs text-muted-foreground">

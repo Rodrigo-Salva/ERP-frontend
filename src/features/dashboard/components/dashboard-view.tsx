@@ -281,7 +281,7 @@ export function DashboardView({
                   height={210}
                   valueLabels
                   points={data.sales.topProducts.slice(0, 6).map((product) => ({
-                    key: product.variantId,
+                    key: `${product.variantId}-${product.name}`,
                     label: shortLabel(product.name),
                     title: `${product.name} (${product.sku})`,
                     value: Number(product.total ?? 0),

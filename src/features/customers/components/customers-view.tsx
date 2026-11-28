@@ -30,12 +30,17 @@ import {
   fetchCustomers,
   saveCustomer,
 } from '../api';
+import { AccountDialog } from './account-dialog';
 
 const LIMIT = 20;
 const schema = z.object({
   name: requiredText('el nombre'),
   email: optionalEmail,
   phone: optionalText(40),
+  creditLimit: z
+    .string()
+    .trim()
+    .regex(/^$|^(0|[1-9]\d{0,13})(\.\d{1,4})?$/, 'Importe no válido'),
   consent: z
     .boolean()
     .refine(
@@ -46,7 +51,8 @@ const schema = z.object({
 type Values = z.input<typeof schema>;
 
 export function CustomersView() {
-  const { organizationId, dateTime } = useOrganization();
+  const { organizationId, dateTime, money } = useOrganization();
+  const [account, setAccount] = useState<Customer | null>(null);
   const [page, setPage] = useState(1);
   const [text, setText] = useState('');
   const [archived, setArchived] = useState(false);
@@ -121,6 +127,7 @@ export function CustomersView() {
                   <TH>Cliente</TH>
                   <TH>Contacto</TH>
                   <TH>Consentimiento</TH>
+                  <TH numeric>Deuda</TH>
                   <TH>
                     <span className="sr-only">Acciones</span>
                   </TH>
@@ -137,8 +144,16 @@ export function CustomersView() {
                       {[c.email, c.phone].filter(Boolean).join(' · ') || '—'}
                     </TD>
                     <TD>{dateTime(c.consentAt)}</TD>
+                    <TD numeric>{money(c.balance ?? '0')}</TD>
                     <TD>
                       <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setAccount(c)}
+                        >
+                          Cuenta
+                        </Button>
                         {!c.archivedAt ? (
                           <Button
                             variant="ghost"
@@ -171,6 +186,7 @@ export function CustomersView() {
           </>
         )}
       </QueryState>
+      <AccountDialog customer={account} onClose={() => setAccount(null)} />
       <CustomerDialog editing={editing} onClose={() => setEditing(null)} />
     </>
   );
@@ -183,11 +199,17 @@ function CustomerDialog({
   editing: Customer | 'new' | null;
   onClose: () => void;
 }) {
-  const { organizationId } = useOrganization();
+  const { organizationId, isManager } = useOrganization();
   const customer = editing && editing !== 'new' ? editing : null;
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', email: '', phone: '', consent: false },
+    defaultValues: {
+      name: '',
+      email: '',
+      phone: '',
+      creditLimit: '',
+      consent: false,
+    },
   });
   const errors = form.formState.errors;
 
@@ -197,6 +219,7 @@ function CustomerDialog({
       name: customer?.name ?? '',
       email: customer?.email ?? '',
       phone: customer?.phone ?? '',
+      creditLimit: customer?.creditLimit ?? '',
       // Un cliente existente ya dio su consentimiento al registrarse.
       consent: customer !== null,
     });
@@ -209,6 +232,8 @@ function CustomerDialog({
         name: v.name,
         email: v.email ?? null,
         phone: v.phone ?? null,
+        // Solo gestión puede fijarlo; el servidor también lo exige.
+        ...(isManager ? { creditLimit: v.creditLimit || null } : {}),
       };
       return saveCustomer(
         organizationId,
@@ -243,6 +268,19 @@ function CustomerDialog({
           <Input id="c-phone" {...form.register('phone')} />
         </FormField>
       </div>
+      {isManager ? (
+        <FormField
+          id="c-limit"
+          label="Límite de fiado (vacío = sin límite)"
+          error={errors.creditLimit?.message}
+        >
+          <Input
+            id="c-limit"
+            inputMode="decimal"
+            {...form.register('creditLimit')}
+          />
+        </FormField>
+      ) : null}
       {!customer ? (
         <div className="space-y-1">
           <label className="flex items-start gap-2 text-sm">

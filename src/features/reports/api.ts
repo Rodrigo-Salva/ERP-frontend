@@ -24,6 +24,9 @@ export interface SalesReport {
   netTax: Decimal;
   netTotal: Decimal;
   netSalesExcludingTax: Decimal;
+  /** Solo para roles que ven costos. */
+  cost?: Decimal;
+  profit?: Decimal;
   averageTicket: Decimal;
   topProducts: Array<{
     variantId: string;
