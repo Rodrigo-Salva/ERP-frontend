@@ -27,6 +27,9 @@ export interface SalesReport {
   /** Solo para roles que ven costos. */
   cost?: Decimal;
   profit?: Decimal;
+  /** No vienen al filtrar por usuario. */
+  expenses?: Decimal;
+  netProfit?: Decimal;
   averageTicket: Decimal;
   topProducts: Array<{
     variantId: string;

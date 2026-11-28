@@ -207,6 +207,16 @@ function SalesTab({ filters }: { filters: ReportFilters }) {
                         : 'Sin restar gastos'
                     }
                   />
+                  {r.netProfit !== undefined && r.expenses !== undefined ? (
+                    <>
+                      <Stat label="Gastos" value={money(r.expenses)} />
+                      <Stat
+                        label="Ganancia neta"
+                        value={money(r.netProfit)}
+                        hint="Ganancia menos gastos del período"
+                      />
+                    </>
+                  ) : null}
                 </>
               ) : null}
             </div>

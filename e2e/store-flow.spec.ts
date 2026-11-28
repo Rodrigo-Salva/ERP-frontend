@@ -264,7 +264,9 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   // Ganancia: 2 × (2.50 − 1.00).
   await go(page, organizationId, 'reports');
   await expect(page.getByText('Ganancia', { exact: true })).toBeVisible();
-  await expect(page.getByText('S/ 3.00')).toBeVisible();
+  // Sin gastos registrados, la neta coincide con la ganancia.
+  await expect(page.getByText('Ganancia neta', { exact: true })).toBeVisible();
+  await expect(page.getByText('S/ 3.00')).toHaveCount(2);
 
   // Importación: un error no crea nada; el archivo corregido se importa completo.
   await go(page, organizationId, 'products');
