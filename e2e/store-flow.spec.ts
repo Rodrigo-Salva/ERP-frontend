@@ -372,8 +372,20 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   const packOrder = page.getByRole('row', { name: /Borrador/ });
   await packOrder.getByRole('button', { name: 'Enviar' }).click();
   await page.getByRole('button', { name: 'Recibir' }).click();
+  await page.getByLabel(/Compra al crédito/).check();
   await page.getByRole('button', { name: 'Registrar recepción' }).click();
   await expect(page.getByRole('button', { name: 'Recibir' })).toHaveCount(0);
+
+  // La compra quedó debiéndose; se paga desde la cuenta del proveedor.
+  await page.getByRole('tab', { name: 'Proveedores' }).click();
+  await page.getByRole('button', { name: 'Cuenta' }).click();
+  const debt = page.getByRole('dialog', {
+    name: 'Cuenta con Distribuidora Sur',
+  });
+  await expect(debt.getByText('Le debes S/ 3.00')).toBeVisible();
+  await debt.getByLabel('Importe del pago').fill('1.00');
+  await debt.getByRole('button', { name: 'Registrar pago' }).click();
+  await expect(debt.getByText('Le debes S/ 2.00')).toBeVisible();
   await go(page, organizationId, 'inventory');
   await expect(page.getByRole('row', { name: /Galleta.*24/ })).toBeVisible();
 
@@ -390,6 +402,18 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   await expect(
     variants.getByRole('button', { name: 'Agregar variante' }),
   ).toBeVisible();
+
+  // Etiquetas: se dibujan tantas como se pidan.
+  await go(page, organizationId, 'products');
+  await page.getByRole('button', { name: 'Etiquetas' }).click();
+  const labels = page.getByRole('dialog', { name: 'Etiquetas con código' });
+  await labels.getByLabel('Buscar artículo').fill('GALLETA');
+  await labels.getByRole('button', { name: /^Galleta GALLETA-1/ }).click();
+  await labels.getByLabel('Etiquetas de Galleta').fill('3');
+  const bars = labels.getByRole('img', { name: /^Código / });
+  await expect(bars).toHaveCount(3);
+  // La librería dibujó barras de verdad, no un SVG vacío.
+  expect(await bars.first().locator('rect').count()).toBeGreaterThan(10);
 
   // Cotización con ese precio; luego pasa al carrito.
   await go(page, organizationId, 'sales');
