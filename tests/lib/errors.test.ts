@@ -20,6 +20,14 @@ describe('toApiError', () => {
     expect(error.isConflict).toBe(true);
   });
 
+  it('conserva el código estable del backend', async () => {
+    const error = await toApiError(
+      response(409, { message: 'Cambió', code: 'SALE_TOTAL_CHANGED' }),
+    );
+    expect(error.code).toBe('SALE_TOTAL_CHANGED');
+    expect((await toApiError(response(409))).code).toBeUndefined();
+  });
+
   it('une los mensajes de validación en una lista', async () => {
     const error = await toApiError(
       response(400, { message: ['email: inválido', 'password: corta'] }),

@@ -5,7 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProductSearch } from '@/features/sales/components/product-search';
 
 const mocks = vi.hoisted(() => ({ search: vi.fn(), notify: vi.fn() }));
-vi.mock('@/features/sales/api', () => ({ searchVariants: mocks.search }));
+vi.mock('@/features/sales/api', () => ({
+  searchVariants: mocks.search,
+  variantSearchKey: (o: string) => ['organizations', o, 'variant-search'],
+}));
 vi.mock('@/components/providers/organization-context', () => ({
   useOrganization: () => ({
     organizationId: 'test-store',

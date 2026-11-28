@@ -148,8 +148,20 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   ).toBeVisible();
 
   await page.getByLabel('Buscar artículo').fill('AGUA');
+  await expect(
+    page.getByRole('button', { name: /Agua 500 ml.*Stock: 10/ }),
+  ).toBeVisible();
   await page.getByRole('button', { name: /Agua 500 ml/ }).click();
+  await page.getByLabel('Cantidad de Agua 500 ml').fill('11');
+  await expect(page.getByText('Stock disponible: 10')).toBeVisible();
   await page.getByLabel('Cantidad de Agua 500 ml').fill('2');
+
+  // Venta en espera: sobrevive a una recarga y se retoma tal como estaba.
+  await page.getByRole('button', { name: 'En espera' }).click();
+  await expect(page.getByText('El carrito está vacío')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Retomar' }).click();
+  await expect(page.getByLabel('Cantidad de Agua 500 ml')).toHaveValue('2');
   await expect(
     page.getByRole('status').filter({ hasText: 'Caja abierta' }),
   ).not.toBeVisible();
@@ -173,6 +185,28 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   const checkout = page.getByRole('dialog', { name: 'Cobrar venta' });
   await expect(checkout.getByText('Total a cobrar')).toBeVisible();
   await expect(checkout.getByText('S/ 5.00').first()).toBeVisible(); // 2 × 2.50, calculado por el servidor
+
+  // El precio cambia con el cobro abierto: no se confirma y se muestra el total nuevo.
+  const api = `/api/bff/organizations/${organizationId}`;
+  const products = (await (
+    await page.request.get(`${api}/products`)
+  ).json()) as {
+    items: Array<{ id: string }>;
+  };
+  const setPrice = async (price: string) => {
+    const response = await page.request.patch(
+      `${api}/products/${products.items[0]!.id}`,
+      { headers: { origin: new URL(page.url()).origin }, data: { price } },
+    );
+    expect(response.ok()).toBe(true);
+  };
+  const confirm = checkout.getByRole('button', { name: 'Confirmar venta' });
+  await setPrice('3.00');
+  await confirm.click();
+  await expect(checkout.getByText('S/ 6.00').first()).toBeVisible();
+  await setPrice('2.50');
+  await confirm.click();
+  await expect(checkout.getByText('S/ 5.00').first()).toBeVisible();
   await checkout.getByRole('button', { name: 'Confirmar venta' }).click();
 
   const receipt = page.getByRole('dialog', { name: 'Recibo' });
@@ -182,6 +216,16 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
       'Recibo interno. No es un comprobante fiscal certificado.',
     ),
   ).toBeVisible();
+  // Al imprimir sale solo el ticket, con el ancho del rollo y en una sola página.
+  await page.emulateMedia({ media: 'print' });
+  const ticket = page.locator('.print-root');
+  await expect(ticket).toBeVisible();
+  await expect(receipt).not.toBeVisible();
+  expect((await ticket.boundingBox())!.width).toBeLessThan(280);
+  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
+  expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+  await ticket.screenshot({ path: testInfo.outputPath('ticket-80.png') });
+  await page.emulateMedia({ media: 'screen' });
   await receipt.getByRole('button', { name: 'Cerrar' }).last().click();
 
   // 5. El stock se descontó y la venta aparece en el historial.
@@ -211,11 +255,173 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   await expect(page.getByText('Ventas netas')).toBeVisible();
   await go(page, organizationId, 'dashboard');
   await expect(page.getByText('Número de ventas')).toBeVisible();
-  await expect(page.getByRole('cell', { name: /Agua 500 ml/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Agua 500 ml/ })).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('dashboard-with-sales.png'),
     fullPage: true,
   });
+
+  // Ganancia: 2 × (2.50 − 1.00).
+  await go(page, organizationId, 'reports');
+  await expect(page.getByText('Ganancia', { exact: true })).toBeVisible();
+  await expect(page.getByText('S/ 3.00')).toBeVisible();
+
+  // Importación: un error no crea nada; el archivo corregido se importa completo.
+  await go(page, organizationId, 'products');
+  await page.getByRole('button', { name: 'Importar' }).click();
+  const importer = page.getByRole('dialog', { name: 'Importar productos' });
+  const upload = (sku: string) =>
+    importer.getByLabel('Archivo CSV').setInputFiles({
+      name: 'productos.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        `nombre;sku;costo;precio;stock_inicial\nGalleta;${sku};0,50;1,00;24\n`,
+      ),
+    });
+  await upload('AGUA-500');
+  await importer.getByRole('button', { name: 'Importar' }).click();
+  await expect(importer.getByText(/Fila 2: el SKU AGUA-500/)).toBeVisible();
+  await upload('GALLETA-1');
+  await importer.getByRole('button', { name: 'Importar' }).click();
+  await expect(importer).not.toBeVisible();
+  await expect(page.getByText('GALLETA-1')).toBeVisible();
+
+  await go(page, organizationId, 'inventory');
+  await page.getByRole('tab', { name: 'Qué comprar' }).click();
+  await expect(page.getByText('No hace falta comprar')).toBeVisible();
+
+  // Presentación: un paquete de 6 con su propio precio y el mismo stock.
+  await go(page, organizationId, 'products');
+  await page
+    .getByRole('row', { name: /Galleta/ })
+    .getByRole('button', { name: /Variantes/ })
+    .click();
+  const variants = page.getByRole('dialog', { name: /Variantes de Galleta/ });
+  await variants.getByRole('button', { name: 'Presentaciones' }).click();
+  await variants.getByLabel('Nombre (p. ej. Caja x12)').fill('Paquete x6');
+  await variants.getByLabel('Unidades que contiene').fill('6');
+  await variants.getByLabel('Precio de la presentación').fill('5.00');
+  await variants.getByRole('button', { name: 'Agregar presentación' }).click();
+  await expect(variants.getByText(/6 unidades/)).toBeVisible();
+
+  // Cliente y venta al fiado del paquete.
+  await go(page, organizationId, 'customers');
+  await page.getByRole('button', { name: 'Nuevo cliente' }).click();
+  await page.getByLabel('Nombre').fill('Vecino Fiado');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByRole('row', { name: /Vecino Fiado/ })).toBeVisible();
+
+  await go(page, organizationId, 'sales');
+  await page.getByRole('button', { name: 'Abrir caja' }).first().click();
+  await choose(page, 'Punto de caja', 1);
+  await page.getByLabel('Fondo inicial').fill('50.00');
+  await page.getByRole('button', { name: 'Abrir caja' }).last().click();
+  await page.getByLabel('Buscar artículo').fill('GALLETA');
+  await page.getByRole('button', { name: /Paquete x6/ }).click();
+  await choose(page, 'Cliente (opcional)', 'Vecino Fiado');
+  await page.getByRole('button', { name: 'Cobrar' }).click();
+  await checkout.getByRole('checkbox').check();
+  await expect(checkout.getByText('Quedará al fiado: S/ 5.00')).toBeVisible();
+  await checkout.getByRole('button', { name: 'Confirmar venta' }).click();
+  await expect(receipt.getByText('Al fiado').first()).toBeVisible();
+  await receipt.getByRole('button', { name: 'Cerrar' }).last().click();
+
+  // Abono parcial desde la cuenta del cliente.
+  await go(page, organizationId, 'customers');
+  await page.getByRole('button', { name: 'Cuenta' }).click();
+  const statement = page.getByRole('dialog', {
+    name: 'Cuenta de Vecino Fiado',
+  });
+  await expect(statement.getByText('Debe S/ 5.00')).toBeVisible();
+  await statement.getByLabel('Importe del abono').fill('2.00');
+  await statement.getByRole('button', { name: 'Registrar abono' }).click();
+  await expect(statement.getByText('Debe S/ 3.00')).toBeVisible();
+
+  // Recibo del abono: sale solo, como ticket.
+  await statement.getByRole('button', { name: 'Recibo' }).click();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.print-root')).toContainText('Recibo de abono');
+  await expect(page.locator('.print-root')).toContainText('Vecino Fiado');
+  await expect(statement).not.toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
+  await statement.getByRole('button', { name: 'Volver' }).click();
+
+  // Anulación: vuelve la deuda completa y queda el rastro.
+  await statement.getByRole('button', { name: 'Anular' }).click();
+  await statement.getByLabel('Motivo de la anulación').fill('Importe errado');
+  await statement.getByRole('button', { name: 'Confirmar anulación' }).click();
+  await expect(statement.getByText('Debe S/ 5.00')).toBeVisible();
+  await expect(statement.getByText('Anulado', { exact: true })).toBeVisible();
+  await go(page, organizationId, 'inventory');
+  await expect(page.getByRole('row', { name: /Galleta.*18/ })).toBeVisible();
+
+  // Compra de un paquete de 6: entran 6 unidades (18 → 24).
+  await go(page, organizationId, 'purchases');
+  await page.getByRole('button', { name: 'Nueva orden de compra' }).click();
+  await choose(page, 'Proveedor', 'Distribuidora Sur', true);
+  await choose(page, 'Almacén de destino', 'Principal');
+  await page.getByLabel('Buscar artículo').fill('GALLETA');
+  await page.getByRole('button', { name: /Paquete x6/ }).click();
+  await expect(
+    page.getByLabel('Costo unitario de Galleta (Paquete x6)'),
+  ).toHaveValue('3');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  const packOrder = page.getByRole('row', { name: /Borrador/ });
+  await packOrder.getByRole('button', { name: 'Enviar' }).click();
+  await page.getByRole('button', { name: 'Recibir' }).click();
+  await page.getByRole('button', { name: 'Registrar recepción' }).click();
+  await expect(page.getByRole('button', { name: 'Recibir' })).toHaveCount(0);
+  await go(page, organizationId, 'inventory');
+  await expect(page.getByRole('row', { name: /Galleta.*24/ })).toBeVisible();
+
+  // Precio por mayor: desde 5 unidades, 0.80.
+  await go(page, organizationId, 'products');
+  await page
+    .getByRole('row', { name: /Galleta/ })
+    .getByRole('button', { name: /Variantes/ })
+    .click();
+  await variants.getByRole('button', { name: 'Editar' }).click();
+  await variants.getByLabel('Precio por mayor (opcional)').fill('0.80');
+  await variants.getByLabel('Desde cuántas unidades').fill('5');
+  await variants.getByRole('button', { name: 'Guardar variante' }).click();
+  await expect(
+    variants.getByRole('button', { name: 'Agregar variante' }),
+  ).toBeVisible();
+
+  // Cotización con ese precio; luego pasa al carrito.
+  await go(page, organizationId, 'sales');
+  await page.getByLabel('Buscar artículo').fill('GALLETA');
+  await page.getByRole('button', { name: /^Galleta GALLETA-1/ }).click();
+  await page.getByLabel('Cantidad de Galleta').fill('5');
+  await expect(page.getByText('(por mayor)')).toBeVisible();
+  await page.getByRole('button', { name: 'Cotizar' }).click();
+  const quote = page.getByRole('dialog', { name: 'Cotizaciones' });
+  await expect(quote.getByText(/Cotización C-0{7}1/)).toBeVisible();
+  await expect(quote.getByText('S/ 4.00').first()).toBeVisible();
+  await quote.getByRole('button', { name: 'Pasar al carrito' }).click();
+  await expect(page.getByLabel('Cantidad de Galleta')).toHaveValue(/^5/);
+
+  // Cambio de precios en bloque, con vista previa.
+  await go(page, organizationId, 'products');
+  await page.getByRole('button', { name: 'Cambiar precios' }).click();
+  const bulk = page.getByRole('dialog', { name: 'Cambiar precios en bloque' });
+  await bulk.getByLabel('Porcentaje (+ sube, − baja)').fill('20');
+  await bulk.getByRole('button', { name: 'Ver cambios' }).click();
+  await bulk.getByRole('button', { name: /^Aplicar a 2$/ }).click();
+  await expect(bulk).not.toBeVisible();
+  await expect(page.getByRole('row', { name: /Agua.*3\.00/ })).toBeVisible();
+
+  // Conteo: hay menos galletas de las que dice el sistema.
+  await go(page, organizationId, 'inventory');
+  await page.getByRole('tab', { name: 'Conteo' }).click();
+  await page.getByLabel('Buscar artículo').fill('GALLETA');
+  await page.getByRole('button', { name: /^Galleta GALLETA-1/ }).click();
+  await page.getByLabel('Contado de Galleta').fill('20');
+  await page.getByRole('button', { name: 'Guardar conteo' }).click();
+  await expect(page.getByText('Solo se ajustan los artículos')).toBeVisible();
+  await page.getByRole('tab', { name: 'Existencias' }).click();
+  await expect(page.getByRole('row', { name: /Galleta.*20/ })).toBeVisible();
 
   // 8. Cerrar sesión descarta la cookie y protege las rutas.
   await page.getByRole('button', { name: 'Salir' }).click();

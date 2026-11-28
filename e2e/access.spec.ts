@@ -143,6 +143,22 @@ test('invitación, permisos de cajero y recuperación de contraseña', async ({
   await page.goto(`/${organizationId}/audit`);
   await expect(page.getByText('invitation.accepted')).toBeVisible();
 
+  // El propietario cambia su contraseña sin perder la sesión en uso.
+  const nextOwnerPassword = 'clave-propietario-cambiada-2026';
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cambiar contraseña' });
+  await dialog.getByLabel('Contraseña actual').fill('clave-equivocada-2026');
+  await dialog.getByLabel(/^Contraseña nueva/).fill(nextOwnerPassword);
+  await dialog.getByRole('button', { name: 'Guardar' }).click();
+  await expect(
+    dialog.getByText('La contraseña actual no es correcta'),
+  ).toBeVisible();
+  await dialog.getByLabel('Contraseña actual').fill(password);
+  await dialog.getByRole('button', { name: 'Guardar' }).click();
+  await expect(dialog).not.toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(/\/audit$/);
+
   await guestContext.close();
   expect(pageErrors, 'errores no controlados en el navegador').toEqual([]);
 });
