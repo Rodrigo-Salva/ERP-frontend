@@ -1,0 +1,32 @@
+name: CI
+
+# Los recorridos E2E no se ejecutan aquí: necesitan el backend, que vive en otro repositorio.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      BACKEND_URL: http://127.0.0.1:3000
+      APP_ORIGIN: http://localhost:5173
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      # El build genera los tipos de rutas que necesita la comprobación de tipos.
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_ALL_MODULES: 'true'
+      - run: npm run typecheck
