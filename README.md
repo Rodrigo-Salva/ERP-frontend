@@ -8,22 +8,22 @@ Es un proyecto independiente: su propio `package.json`, configuración y pruebas
 
 Cubre todas las pantallas del alcance de la primera versión. Cada una consume el backend real y respeta sus permisos:
 
-| Módulo | Qué permite | Quién lo ve |
-|---|---|---|
-| **Acceso** | Registro de tienda, inicio y cierre de sesión, recuperación de contraseña, aceptación de invitaciones | Público |
-| **Panel** | Ventas del día, ticket promedio, cajas abiertas, alertas de stock, más vendidos | Todos |
-| **Punto de venta** | Buscar o escanear (lector de código de barras), carrito, descuentos, cobro con pagos mixtos y cambio, recibo imprimible | Propietario, administrador, encargado, cajero |
-| **Ventas** | Historial con filtros (folio, estado, fechas), recibo, devoluciones parciales con reintegro explícito, anulación | Ídem (devolver y anular exigen sus permisos) |
-| **Caja** | Abrir y cerrar turno con diferencia visible, movimientos manuales, detalle | Ídem |
-| **Gastos** | Registrar gastos, opcionalmente pagados desde caja | Propietario, administrador, encargado |
-| **Productos** | Alta y edición, variantes (talla, color…), archivado, búsqueda por nombre, SKU o código, filtros | Todos (edita la gestión) |
-| **Categorías y unidades** | Gestión con archivado | Todos (edita la gestión) |
-| **Inventario** | Existencias, historial de movimientos, stock bajo, ajustes con motivo, transferencias entre almacenes | Todos (ajusta y transfiere la gestión) |
-| **Compras** | Proveedores, órdenes de compra, recepción total o parcial con costo real | Propietario, administrador, encargado |
-| **Clientes** | Alta con consentimiento obligatorio, edición, archivado | Propietario, administrador, encargado, cajero |
-| **Reportes** | Ventas, caja, valoración, movimientos, compras y gastos, con filtros y exportación CSV | Todos (algunos solo gestión) |
-| **Auditoría** | Registro de operaciones sensibles con sus cambios | Propietario, administrador |
-| **Configuración** | Tienda, impuestos, sucursales, almacenes, métodos de pago, categorías de gasto, equipo (invitaciones y permisos) | Propietario, administrador |
+| Módulo                    | Qué permite                                                                                                             | Quién lo ve                                   |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| **Acceso**                | Registro de tienda, inicio y cierre de sesión, recuperación de contraseña, aceptación de invitaciones                   | Público                                       |
+| **Panel**                 | Ventas del día, ticket promedio, cajas abiertas, alertas de stock, más vendidos                                         | Todos                                         |
+| **Punto de venta**        | Buscar o escanear (lector de código de barras), carrito, descuentos, cobro con pagos mixtos y cambio, recibo imprimible | Propietario, administrador, encargado, cajero |
+| **Ventas**                | Historial con filtros (folio, estado, fechas), recibo, devoluciones parciales con reintegro explícito, anulación        | Ídem (devolver y anular exigen sus permisos)  |
+| **Caja**                  | Abrir y cerrar turno con diferencia visible, movimientos manuales, detalle                                              | Ídem                                          |
+| **Gastos**                | Registrar gastos, opcionalmente pagados desde caja                                                                      | Propietario, administrador, encargado         |
+| **Productos**             | Alta y edición, variantes (talla, color…), archivado, búsqueda por nombre, SKU o código, filtros                        | Todos (edita la gestión)                      |
+| **Categorías y unidades** | Gestión con archivado                                                                                                   | Todos (edita la gestión)                      |
+| **Inventario**            | Existencias, historial de movimientos, stock bajo, ajustes con motivo, transferencias entre almacenes                   | Todos (ajusta y transfiere la gestión)        |
+| **Compras**               | Proveedores, órdenes de compra, recepción total o parcial con costo real                                                | Propietario, administrador, encargado         |
+| **Clientes**              | Alta con consentimiento obligatorio, edición, archivado                                                                 | Propietario, administrador, encargado, cajero |
+| **Reportes**              | Ventas, caja, valoración, movimientos, compras y gastos, con filtros y exportación CSV                                  | Todos (algunos solo gestión)                  |
+| **Auditoría**             | Registro de operaciones sensibles con sus cambios                                                                       | Propietario, administrador                    |
+| **Configuración**         | Tienda, impuestos, sucursales, almacenes, métodos de pago, categorías de gasto, equipo (invitaciones y permisos)        | Propietario, administrador                    |
 
 La interfaz oculta lo que el rol no puede hacer, pero **la autorización real la hace siempre el backend**; si se escribe la dirección de una pantalla ajena, el servidor responde 404.
 
@@ -40,11 +40,11 @@ npm run dev                    # http://localhost:5173
 
 Usa el puerto **5173** porque el backend lo tiene como origen permitido (`CORS_ORIGINS`) y como destino de los enlaces de correo (`APP_URL`). Con los datos de demostración del backend (`npm run db:seed` allí) entras con `demo@example.test`; o crea tu propia tienda en `/register`.
 
-| Variable (solo servidor) | Uso |
-|---|---|
-| `BACKEND_URL` | Origen del backend, sin ruta. El navegador nunca la ve. |
-| `APP_ORIGIN` | Origen público de esta app; valida el origen de las escrituras (CSRF). |
-| `SESSION_COOKIE` | Nombre de la cookie de sesión (`erp_session`). |
+| Variable (solo servidor) | Uso                                                                    |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `BACKEND_URL`            | Origen del backend, sin ruta. El navegador nunca la ve.                |
+| `APP_ORIGIN`             | Origen público de esta app; valida el origen de las escrituras (CSRF). |
+| `SESSION_COOKIE`         | Nombre de la cookie de sesión (`erp_session`).                         |
 
 Ninguna variable lleva el prefijo `NEXT_PUBLIC_`: no se expone configuración al navegador.
 
@@ -59,7 +59,7 @@ npm run build
 npm run test:e2e      # Playwright en un navegador real (ver abajo)
 ```
 
-Última verificación: lint sin advertencias, tipos, formato, 46 pruebas unitarias, build de producción (27 rutas) y 2 pruebas E2E aprobadas.
+Última verificación (27 de noviembre de 2026): lint sin advertencias, tipos, 73 pruebas unitarias, build de producción y 3 pruebas E2E aprobadas.
 
 ### Pruebas E2E
 
@@ -97,12 +97,12 @@ app  ──►  features  ──►  components / lib
 
 Las reglas están en `eslint.config.mjs` y **rompen el lint** si se violan:
 
-| Regla | Motivo |
-|---|---|
-| Una feature no importa a otra feature | Evita el acoplamiento entre dominios; las composiciones viven en `app`. |
-| Una feature se importa solo por su API pública (`@/features/sales`, nunca `@/features/sales/components/x`) | Cada feature decide qué expone en su `index.ts`. |
-| `components` y `lib` no importan de `features`, `app` ni `server` | Son la base compartida; no pueden depender de lo que las usa. |
-| Nada fuera de `app` importa de `app`; solo `app` importa de `server` | El código de servidor no se filtra a los componentes de cliente. |
+| Regla                                                                                                      | Motivo                                                                  |
+| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Una feature no importa a otra feature                                                                      | Evita el acoplamiento entre dominios; las composiciones viven en `app`. |
+| Una feature se importa solo por su API pública (`@/features/sales`, nunca `@/features/sales/components/x`) | Cada feature decide qué expone en su `index.ts`.                        |
+| `components` y `lib` no importan de `features`, `app` ni `server`                                          | Son la base compartida; no pueden depender de lo que las usa.           |
+| Nada fuera de `app` importa de `app`; solo `app` importa de `server`                                       | El código de servidor no se filtra a los componentes de cliente.        |
 
 Cuando dos features necesitan algo común (por ejemplo, las sesiones de caja abiertas que usan Caja y Ventas, o la lista de sucursales), vive en `lib/queries/`. Cuando una pantalla necesita combinar dos features (el punto de venta exige una caja abierta), la composición está en `app` — en un componente de cliente, porque Next no permite pasar funciones de un componente de servidor a uno de cliente (`app/(app)/[organizationId]/sales/pos-screen.tsx`).
 
@@ -133,7 +133,7 @@ navegador ──► Next.js (/api/auth/*, /api/bff/*) ──► backend (/api/v1
    cookie httpOnly              añade Authorization: Bearer <token de la cookie>
 ```
 
-- `/api/auth/login` y `/api/auth/register` llaman al backend y guardan el token en una cookie `httpOnly`, `Secure` (en producción) y `SameSite=Lax`. **El token no se devuelve al navegador.** `/api/auth/logout` revoca la sesión y borra la cookie. `forgot-password`, `reset-password` y `accept-invitation` reenvían formularios públicos (un solo punto, `server/public-auth.ts`).
+- `/api/auth/login` y `/api/auth/register` llaman al backend y guardan el token en una cookie `httpOnly`, `Secure` (en producción) y `SameSite=Lax`. **El token no se devuelve al navegador.** `/api/auth/logout` revoca la sesión y borra la cookie. `/api/auth/change-password` usa la sesión de la cookie para cambiar la contraseña propia. `forgot-password`, `reset-password` y `accept-invitation` reenvían formularios públicos (un solo punto, `server/public-auth.ts`).
 - `/api/bff/*` reenvía las peticiones del navegador añadiendo el token. Su política (`src/server/bff-policy.ts`) solo permite `GET`/`POST`/`PATCH` sobre `me` y `organizations/<uuid>/…`; **bloquea `/auth`** (devolvería tokens), rutas desconocidas y cualquier segmento con `..`, `.`, `/`, `?` o `\`. Reenvía solo `content-type`, `accept` e `idempotency-key`, y responde con `Cache-Control: no-store`. Los CSV se descargan por esta misma vía.
 - **CSRF:** las escrituras exigen que el `Origin` sea `APP_ORIGIN` (o `Sec-Fetch-Site: same-origin`), además de la cookie `SameSite=Lax`.
 - Un 401 del backend borra la cookie y el cliente vuelve a `/login` limpiando la caché de datos.
@@ -152,7 +152,7 @@ navegador ──► Next.js (/api/auth/*, /api/bff/*) ──► backend (/api/v1
 
 ## Pendiente
 
-- Integración continua y despliegue (el repositorio aún no está alojado); `output: 'standalone'` y el contenedor de producción se añaden en esa fase.
+- Integración continua y despliegue (el repositorio ya está en GitHub, con un flujo de CI pendiente de comprobar); `output: 'standalone'` y el contenedor de producción se añaden en esa fase.
 - Verificación de accesibilidad con una herramienta automática (axe) y de rendimiento con carga (objetivo de la spec: p95 < 500 ms con 50 usuarios).
 - Mejoras opcionales del negocio documentadas en el [README del backend](../backend/README.md#mejoras-opcionales-para-más-adelante) (recepción parcial de transferencias, impuesto por producto, descuento sobre el total) y, en la interfaz, formularios de compra con más de un almacén por sucursal.
 - Antes de producción: límite de peticiones por IP real (ver abajo) y proveedor de correo.
