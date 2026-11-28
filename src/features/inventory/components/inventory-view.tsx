@@ -8,6 +8,8 @@ import { Select } from '@/components/ui/forms/select';
 import { Tabs } from '@/components/ui/data/tabs';
 import { useBranches } from '@/lib/queries/reference';
 import { AdjustDialog } from './adjust-dialog';
+import { CountPanel } from './count-panel';
+import { RestockPanel } from './restock-panel';
 import { BalancesPanel, LowStockPanel, MovementsPanel } from './stock-panels';
 import { TransfersPanel } from './transfers-panel';
 
@@ -32,6 +34,10 @@ export function InventoryView() {
     { key: 'low', label: 'Stock bajo', content: <LowStockPanel /> },
     ...(isManager
       ? [
+          { key: 'restock', label: 'Qué comprar', content: <RestockPanel /> },
+          ...(can('inventory.adjust')
+            ? [{ key: 'count', label: 'Conteo', content: <CountPanel /> }]
+            : []),
           {
             key: 'transfers',
             label: 'Transferencias',

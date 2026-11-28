@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Package, Plus, Search } from 'lucide-react';
+import { Package, Plus, Search, Upload } from 'lucide-react';
 import { useOrganization } from '@/components/providers/organization-context';
 import { Badge } from '@/components/ui/data/badge';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,8 @@ import {
   setProductArchived,
 } from '../api';
 import type { Product } from '../types';
+import { BulkPriceDialog } from './bulk-price-dialog';
+import { ImportDialog } from './import-dialog';
 import { ProductFormDialog } from './product-form-dialog';
 import { VariantsDialog } from './variants-dialog';
 
@@ -38,6 +40,8 @@ export function ProductsView() {
   const q = useDebounced(text.trim());
   const [form, setForm] = useState<{ product: Product | null } | null>(null);
   const [variants, setVariants] = useState<Product | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [repricing, setRepricing] = useState(false);
   const categories = useCategories(organizationId);
   const categoryName = (id: string | null) =>
     id ? (categories.data?.find((c) => c.id === id)?.name ?? '—') : '—';
@@ -71,13 +75,24 @@ export function ProductsView() {
         description="Catálogo con variantes, códigos de barras y umbrales de stock."
         actions={
           isManager ? (
-            <Button onClick={() => setForm({ product: null })}>
-              <Plus aria-hidden className="size-4" />
-              Nuevo producto
-            </Button>
+            <>
+              <Button variant="outline" onClick={() => setRepricing(true)}>
+                Cambiar precios
+              </Button>
+              <Button variant="outline" onClick={() => setImporting(true)}>
+                <Upload aria-hidden className="size-4" />
+                Importar
+              </Button>
+              <Button onClick={() => setForm({ product: null })}>
+                <Plus aria-hidden className="size-4" />
+                Nuevo producto
+              </Button>
+            </>
           ) : null
         }
       />
+      <BulkPriceDialog open={repricing} onClose={() => setRepricing(false)} />
+      <ImportDialog open={importing} onClose={() => setImporting(false)} />
       <div className="mb-5 grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.7fr)]">
         <div className="relative">
           <Search

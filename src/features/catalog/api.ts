@@ -41,6 +41,44 @@ export interface ProductBody {
 export const createProduct = (o: string, body: ProductBody) =>
   api.post<Product>(`${base(o)}/products`, { body });
 
+export const savePresentation = (
+  o: string,
+  productId: string,
+  variantId: string,
+  body: object,
+  id?: string,
+) => {
+  const path = `${base(o)}/products/${productId}/variants/${variantId}/presentations`;
+  return id
+    ? api.patch<unknown>(`${path}/${id}`, { body })
+    : api.post<unknown>(path, { body });
+};
+
+export interface PriceChange {
+  count: number;
+  samples: Array<{ sku: string; name: string; before: string; after: string }>;
+}
+
+export const changePrices = (
+  o: string,
+  body: object,
+  idempotencyKey?: string,
+) =>
+  api.post<PriceChange>(`${base(o)}/products/bulk-price`, {
+    body,
+    idempotencyKey,
+  });
+
+export const importProducts = (
+  o: string,
+  body: { warehouseId?: string; rows: object[] },
+  idempotencyKey: string,
+) =>
+  api.post<{ created: number }>(`${base(o)}/products/import`, {
+    body,
+    idempotencyKey,
+  });
+
 export const updateProduct = (o: string, id: string, body: ProductBody) =>
   api.patch<Product>(`${base(o)}/products/${id}`, { body });
 

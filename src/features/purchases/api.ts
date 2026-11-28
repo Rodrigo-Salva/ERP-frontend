@@ -50,7 +50,12 @@ export const createOrder = (
     warehouseId: string;
     supplierId: string;
     notes?: string;
-    lines: Array<{ variantId: string; quantity: string; unitCost: string }>;
+    lines: Array<{
+      variantId: string;
+      presentationId?: string;
+      quantity: string;
+      unitCost: string;
+    }>;
   },
 ) => api.post<PurchaseOrder>(`${base(o)}/purchase-orders`, { body });
 

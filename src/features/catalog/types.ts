@@ -16,7 +16,19 @@ export interface Product {
   archivedAt: string | null;
 }
 
+export interface Presentation {
+  id: string;
+  name: string;
+  factor: Decimal;
+  price: Decimal;
+  barcode: string | null;
+  archivedAt: string | null;
+}
+
 export interface Variant {
+  presentations?: Presentation[];
+  wholesalePrice?: Decimal | null;
+  wholesaleMinQty?: Decimal | null;
   id: string;
   productId: string;
   name: string;

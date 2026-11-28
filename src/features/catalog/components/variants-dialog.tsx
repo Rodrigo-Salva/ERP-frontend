@@ -24,6 +24,7 @@ import {
   variantsKey,
 } from '../api';
 import type { Product, Variant } from '../types';
+import { PresentationsPanel } from './presentations-panel';
 
 const schema = z.object({
   name: requiredText('el nombre de la variante', 120),
@@ -35,6 +36,14 @@ const schema = z.object({
   barcode: optionalText(64),
   price: money,
   cost: money,
+  wholesalePrice: z
+    .string()
+    .trim()
+    .regex(/^$|^(0|[1-9]\d{0,13})(\.\d{1,4})?$/, 'Importe no válido'),
+  wholesaleMinQty: z
+    .string()
+    .trim()
+    .regex(/^$|^(0|[1-9]\d{0,11})(\.\d{1,3})?$/, 'Cantidad no válida'),
 });
 type Values = z.input<typeof schema>;
 
@@ -62,6 +71,7 @@ export function VariantsDialog({
 function Body({ product }: { product: Product }) {
   const { organizationId, money: format, canSeeCosts } = useOrganization();
   const [editing, setEditing] = useState<Variant | 'new' | null>(null);
+  const [packing, setPacking] = useState<string | null>(null);
   const query = useQuery({
     queryKey: variantsKey(organizationId, product.id),
     queryFn: ({ signal }) => fetchVariants(organizationId, product.id, signal),
@@ -125,6 +135,18 @@ function Body({ product }: { product: Product }) {
                           >
                             Editar
                           </Button>
+                          {!variant.archivedAt ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEditing(null);
+                                setPacking(variant.id);
+                              }}
+                            >
+                              Presentaciones
+                            </Button>
+                          ) : null}
                           {!variant.isDefault ? (
                             <Button
                               variant="ghost"
@@ -146,7 +168,13 @@ function Body({ product }: { product: Product }) {
         )}
       </QueryState>
 
-      {editing ? (
+      {packing && query.data?.items.some((v) => v.id === packing) ? (
+        <PresentationsPanel
+          key={packing}
+          variant={query.data.items.find((v) => v.id === packing)!}
+          onClose={() => setPacking(null)}
+        />
+      ) : editing ? (
         <VariantForm
           key={editing === 'new' ? 'new' : editing.id}
           productId={product.id}
@@ -181,6 +209,8 @@ function VariantForm({
       barcode: variant?.barcode ?? '',
       price: variant?.price ?? '',
       cost: variant?.cost ?? '',
+      wholesalePrice: variant?.wholesalePrice ?? '',
+      wholesaleMinQty: variant?.wholesaleMinQty ?? '',
     },
   });
   const errors = form.formState.errors;
@@ -202,6 +232,8 @@ function VariantForm({
         barcode: v.barcode ?? null,
         price: v.price,
         cost: v.cost,
+        wholesalePrice: v.wholesalePrice || null,
+        wholesaleMinQty: v.wholesaleMinQty || null,
       };
       return variant
         ? updateVariant(organizationId, productId, variant.id, body)
@@ -254,6 +286,28 @@ function VariantForm({
             <Input id="v-cost" inputMode="decimal" {...form.register('cost')} />
           </FormField>
         </div>
+        <FormField
+          id="v-wholesale"
+          label="Precio por mayor (opcional)"
+          error={errors.wholesalePrice?.message}
+        >
+          <Input
+            id="v-wholesale"
+            inputMode="decimal"
+            {...form.register('wholesalePrice')}
+          />
+        </FormField>
+        <FormField
+          id="v-wholesale-min"
+          label="Desde cuántas unidades"
+          error={errors.wholesaleMinQty?.message}
+        >
+          <Input
+            id="v-wholesale-min"
+            inputMode="decimal"
+            {...form.register('wholesaleMinQty')}
+          />
+        </FormField>
       </div>
       <div className="flex justify-end gap-2">
         <Button

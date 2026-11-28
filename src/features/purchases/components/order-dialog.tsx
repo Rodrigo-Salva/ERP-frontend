@@ -28,7 +28,10 @@ const schema = z.object({
 type Values = z.input<typeof schema>;
 
 interface Line {
+  /** Distingue la unidad de cada presentación del mismo artículo. */
+  key: string;
   variantId: string;
+  presentationId?: string;
   label: string;
   quantity: string;
   unitCost: string;
@@ -77,6 +80,7 @@ export function OrderDialog({
         notes: v.notes,
         lines: lines.map((l) => ({
           variantId: l.variantId,
+          presentationId: l.presentationId,
           quantity: l.quantity,
           unitCost: l.unitCost,
         })),
@@ -91,10 +95,8 @@ export function OrderDialog({
     },
   });
 
-  const patch = (variantId: string, changes: Partial<Line>) =>
-    setLines(
-      lines.map((l) => (l.variantId === variantId ? { ...l, ...changes } : l)),
-    );
+  const patch = (key: string, changes: Partial<Line>) =>
+    setLines(lines.map((l) => (l.key === key ? { ...l, ...changes } : l)));
 
   return (
     <FormDialog
@@ -141,25 +143,29 @@ export function OrderDialog({
       <div className="space-y-2">
         <span className="text-sm font-medium">Artículos</span>
         <VariantPicker
-          onPick={(v) =>
+          withPresentations
+          onPick={(v) => {
+            const key = `${v.id}:${v.presentationId ?? ''}`;
             setLines((current) =>
-              current.some((l) => l.variantId === v.id)
+              current.some((l) => l.key === key)
                 ? current
                 : [
                     ...current,
                     {
+                      key,
                       variantId: v.id,
+                      presentationId: v.presentationId,
                       label: v.label,
                       quantity: '1',
                       unitCost: canSeeCosts ? (v.cost ?? '') : '',
                     },
                   ],
-            )
-          }
+            );
+          }}
         />
         {lines.map((line) => (
           <div
-            key={line.variantId}
+            key={line.key}
             className="grid items-center gap-2 sm:grid-cols-[1fr_6rem_7rem_2rem]"
           >
             <span className="text-sm">{line.label}</span>
@@ -168,9 +174,7 @@ export function OrderDialog({
               inputMode="decimal"
               value={line.quantity}
               aria-invalid={!quantity.safeParse(line.quantity).success}
-              onChange={(e) =>
-                patch(line.variantId, { quantity: e.target.value })
-              }
+              onChange={(e) => patch(line.key, { quantity: e.target.value })}
               className="text-right"
             />
             <Input
@@ -179,18 +183,14 @@ export function OrderDialog({
               placeholder="Costo"
               value={line.unitCost}
               aria-invalid={!money.safeParse(line.unitCost).success}
-              onChange={(e) =>
-                patch(line.variantId, { unitCost: e.target.value })
-              }
+              onChange={(e) => patch(line.key, { unitCost: e.target.value })}
               className="text-right"
             />
             <Button
               variant="ghost"
               size="sm"
               aria-label={`Quitar ${line.label}`}
-              onClick={() =>
-                setLines(lines.filter((l) => l.variantId !== line.variantId))
-              }
+              onClick={() => setLines(lines.filter((l) => l.key !== line.key))}
             >
               <Trash2 aria-hidden className="size-4" />
             </Button>
