@@ -1,6 +1,6 @@
 import { api, newIdempotencyKey } from '@/lib/api/client';
 import type { ListParams, Page } from '@/lib/api/types';
-import type { PurchaseOrder, Supplier } from './types';
+import type { PurchaseOrder, Supplier, SupplierAccount } from './types';
 
 const base = (o: string) => `/organizations/${o}`;
 
@@ -33,6 +33,35 @@ export const saveSupplier = (o: string, body: SupplierBody, id?: string) =>
   id
     ? api.patch<Supplier>(`${base(o)}/suppliers/${id}`, { body })
     : api.post<Supplier>(`${base(o)}/suppliers`, { body });
+
+export const fetchSupplierAccount = (
+  o: string,
+  id: string,
+  signal?: AbortSignal,
+) => api.get<SupplierAccount>(`${base(o)}/suppliers/${id}/account`, { signal });
+
+export const paySupplier = (
+  o: string,
+  id: string,
+  body: { amount: string; cashSessionId?: string; note?: string },
+  idempotencyKey: string,
+) =>
+  api.post<unknown>(`${base(o)}/suppliers/${id}/payments`, {
+    body,
+    idempotencyKey,
+  });
+
+export const voidSupplierPayment = (
+  o: string,
+  id: string,
+  paymentId: string,
+  body: { reason: string; cashSessionId?: string },
+  idempotencyKey: string,
+) =>
+  api.post<unknown>(`${base(o)}/suppliers/${id}/payments/${paymentId}/void`, {
+    body,
+    idempotencyKey,
+  });
 
 export const fetchOrders = (
   o: string,
@@ -72,6 +101,7 @@ export const receiveOrder = (
   o: string,
   id: string,
   body: {
+    credit?: boolean;
     lines: Array<{ lineId: string; quantity: string; unitCost: string }>;
   },
   idempotencyKey = newIdempotencyKey(),

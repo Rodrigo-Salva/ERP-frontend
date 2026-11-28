@@ -7,6 +7,21 @@ export interface Supplier {
   phone: string | null;
   address: string | null;
   archivedAt: string | null;
+  /** Lo que la tienda le debe. */
+  balance: Decimal;
+}
+
+export interface SupplierAccount {
+  balance: Decimal;
+  entries: Array<{
+    id: string;
+    kind: 'PURCHASE' | 'PAYMENT' | 'VOID';
+    at: string;
+    detail: string;
+    amount: Decimal;
+    fromCash: boolean;
+    voided: boolean;
+  }>;
 }
 
 export type PurchaseStatus =
