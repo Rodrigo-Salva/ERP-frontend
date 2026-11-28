@@ -180,6 +180,24 @@ select:not(:disabled) {
 .print-root {
   display: none;
 }
+/* Etiquetas con código de barras: rejilla en hoja, una por fila en rollo térmico. */
+.labels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.5rem;
+}
+.label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  break-inside: avoid;
+  padding: 0.25rem;
+}
+.label svg {
+  max-width: 100%;
+  height: auto;
+}
 @page ticket {
   margin: 0;
 }
@@ -206,6 +224,10 @@ select:not(:disabled) {
     box-sizing: border-box;
     padding: 2mm;
     font-family: ui-monospace, 'Courier New', monospace;
+  }
+  .print-root[data-paper='80'] .labels,
+  .print-root[data-paper='58'] .labels {
+    grid-template-columns: 1fr;
   }
   .print-root[data-paper='80'] {
     width: 72mm;
