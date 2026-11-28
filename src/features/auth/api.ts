@@ -1,6 +1,7 @@
 import { ApiError, toApiError } from '@/lib/api/errors';
 import type {
   AcceptInput,
+  ChangePasswordInput,
   ForgotInput,
   LoginPayload,
   RegisterInput,
@@ -30,6 +31,9 @@ export const logout = () => post('/api/auth/logout');
 
 export const register = (input: RegisterInput) =>
   post('/api/auth/register', input);
+
+export const changePassword = (input: ChangePasswordInput) =>
+  post('/api/auth/change-password', input);
 
 export const requestPasswordReset = (input: ForgotInput) =>
   post('/api/auth/forgot-password', input);

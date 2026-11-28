@@ -2,7 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { AppShell } from '@/components/layout/shell/app-shell';
 import { OrganizationProvider } from '@/components/providers/organization-context';
 import { visibleNavigation } from '@/config/navigation';
-import { LogoutButton } from '@/features/auth';
+import { ChangePasswordButton, LogoutButton } from '@/features/auth';
 import { getProfile } from '@/server/profile';
 
 export default async function OrganizationLayout({
@@ -37,7 +37,12 @@ export default async function OrganizationLayout({
         organizationName={membership.organization.name}
         userName={profile.name}
         navigation={visibleNavigation(membership.role)}
-        userMenu={<LogoutButton />}
+        userMenu={
+          <>
+            <ChangePasswordButton />
+            <LogoutButton />
+          </>
+        }
       >
         {children}
       </AppShell>
