@@ -28,6 +28,7 @@ import {
   suppliersKey,
 } from '../api';
 import type { Supplier } from '../types';
+import { SupplierAccountDialog } from './supplier-account-dialog';
 
 const LIMIT = 20;
 const schema = z.object({
@@ -39,7 +40,8 @@ const schema = z.object({
 type Values = z.input<typeof schema>;
 
 export function SuppliersPanel() {
-  const { organizationId } = useOrganization();
+  const { organizationId, money } = useOrganization();
+  const [account, setAccount] = useState<Supplier | null>(null);
   const [page, setPage] = useState(1);
   const [text, setText] = useState('');
   const [archived, setArchived] = useState(false);
@@ -106,6 +108,7 @@ export function SuppliersPanel() {
                 <TR>
                   <TH>Proveedor</TH>
                   <TH>Contacto</TH>
+                  <TH numeric>Le debes</TH>
                   <TH>
                     <span className="sr-only">Acciones</span>
                   </TH>
@@ -126,8 +129,18 @@ export function SuppliersPanel() {
                     <TD>
                       {[s.email, s.phone].filter(Boolean).join(' · ') || '—'}
                     </TD>
+                    <TD numeric>
+                      {/[1-9]/.test(s.balance) ? money(s.balance) : '—'}
+                    </TD>
                     <TD>
                       <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setAccount(s)}
+                        >
+                          Cuenta
+                        </Button>
                         {!s.archivedAt ? (
                           <Button
                             variant="ghost"
@@ -161,6 +174,10 @@ export function SuppliersPanel() {
         )}
       </QueryState>
       <SupplierDialog editing={editing} onClose={() => setEditing(null)} />
+      <SupplierAccountDialog
+        supplier={account}
+        onClose={() => setAccount(null)}
+      />
     </div>
   );
 }
