@@ -25,6 +25,7 @@ import {
 import type { Product } from '../types';
 import { BulkPriceDialog } from './bulk-price-dialog';
 import { ImportDialog } from './import-dialog';
+import { LabelsDialog } from './labels-dialog';
 import { ProductFormDialog } from './product-form-dialog';
 import { VariantsDialog } from './variants-dialog';
 
@@ -42,6 +43,7 @@ export function ProductsView() {
   const [variants, setVariants] = useState<Product | null>(null);
   const [importing, setImporting] = useState(false);
   const [repricing, setRepricing] = useState(false);
+  const [labelling, setLabelling] = useState(false);
   const categories = useCategories(organizationId);
   const categoryName = (id: string | null) =>
     id ? (categories.data?.find((c) => c.id === id)?.name ?? '—') : '—';
@@ -76,6 +78,9 @@ export function ProductsView() {
         actions={
           isManager ? (
             <>
+              <Button variant="outline" onClick={() => setLabelling(true)}>
+                Etiquetas
+              </Button>
               <Button variant="outline" onClick={() => setRepricing(true)}>
                 Cambiar precios
               </Button>
@@ -93,6 +98,7 @@ export function ProductsView() {
       />
       <BulkPriceDialog open={repricing} onClose={() => setRepricing(false)} />
       <ImportDialog open={importing} onClose={() => setImporting(false)} />
+      <LabelsDialog open={labelling} onClose={() => setLabelling(false)} />
       <div className="mb-5 grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.7fr)]">
         <div className="relative">
           <Search
