@@ -63,6 +63,21 @@ export const voidSupplierPayment = (
     idempotencyKey,
   });
 
+export const giveBackOrder = (
+  o: string,
+  id: string,
+  body: {
+    reason: string;
+    cashSessionId?: string;
+    lines: Array<{ lineId: string; quantity: string; unitCost: string }>;
+  },
+  idempotencyKey: string,
+) =>
+  api.post<unknown>(`${base(o)}/purchase-orders/${id}/returns`, {
+    body,
+    idempotencyKey,
+  });
+
 export const fetchOrders = (
   o: string,
   params: ListParams,
