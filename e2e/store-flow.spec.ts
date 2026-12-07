@@ -449,6 +449,35 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   await page.getByRole('tab', { name: 'Existencias' }).click();
   await expect(page.getByRole('row', { name: /Galleta.*20/ })).toBeVisible();
 
+  // Devolución al proveedor: entran 2 aguas al crédito y se devuelven (stock neto 0).
+  await go(page, organizationId, 'purchases');
+  await page.getByRole('button', { name: 'Nueva orden de compra' }).click();
+  await choose(page, 'Proveedor', 'Distribuidora Sur', true);
+  await choose(page, 'Almacén de destino', 'Principal');
+  await page.getByLabel('Buscar artículo').fill('AGUA');
+  await page.getByRole('button', { name: /Agua 500 ml/ }).click();
+  await page.getByLabel('Cantidad de Agua 500 ml').fill('2');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  const fresh = page.getByRole('row').nth(1); // la más reciente va primero
+  await fresh.getByRole('button', { name: 'Enviar' }).click();
+  await fresh.getByRole('button', { name: 'Recibir' }).click();
+  await page.getByLabel(/Compra al crédito/).check();
+  await page.getByRole('button', { name: 'Registrar recepción' }).click();
+  await fresh.getByRole('button', { name: 'Devolver' }).click();
+  const giveBack = page.getByRole('dialog', { name: 'Devolver al proveedor' });
+  await giveBack.getByLabel(/Cantidad a devolver de/).fill('2');
+  await giveBack.getByLabel('Motivo').fill('Botellas dañadas');
+  await giveBack.getByRole('button', { name: 'Registrar devolución' }).click();
+  await expect(giveBack).toBeHidden();
+  await page.getByRole('tab', { name: 'Proveedores' }).click();
+  await page.getByRole('button', { name: 'Cuenta' }).click();
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Cuenta con Distribuidora Sur' })
+      .getByText(/Devolución · Botellas dañadas/),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+
   // 8. Cerrar sesión descarta la cookie y protege las rutas.
   await page.getByRole('button', { name: 'Salir' }).click();
   await page.getByRole('button', { name: 'Sí, salir' }).click();
