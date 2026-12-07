@@ -32,6 +32,7 @@ export const MOVEMENT_LABELS: Record<string, string> = {
   CREDIT_PAYMENT: 'Abono de cliente',
   CREDIT_PAYMENT_VOID: 'Anulación de abono',
   SUPPLIER_PAYMENT: 'Pago a proveedor',
+  SUPPLIER_REFUND: 'Reembolso de proveedor',
   SUPPLIER_PAYMENT_VOID: 'Anulación de pago a proveedor',
   SALE: 'Cobro de venta',
   REFUND: 'Reembolso',
