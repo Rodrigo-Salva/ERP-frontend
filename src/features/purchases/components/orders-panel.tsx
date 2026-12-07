@@ -10,7 +10,7 @@ import { EmptyBlock, QueryState } from '@/components/ui/data/query-state';
 import { Select } from '@/components/ui/forms/select';
 import { Table, TD, TH, THead, TR } from '@/components/ui/data/table';
 import { useApiMutation } from '@/lib/hooks/use-api-mutation';
-import { addDecimal, multiplyDecimal } from '@/lib/decimal';
+import { addDecimal, multiplyDecimal, subtractDecimal } from '@/lib/decimal';
 import { formatQuantity } from '@/lib/money';
 import {
   fetchOrders,
@@ -25,6 +25,7 @@ import {
 } from '../types';
 import { OrderDialog } from './order-dialog';
 import { ReceiveDialog } from './receive-dialog';
+import { ReturnDialog } from './return-dialog';
 
 const LIMIT = 20;
 const TONES: Record<PurchaseStatus, BadgeTone> = {
@@ -41,6 +42,7 @@ export function OrdersPanel() {
   const [status, setStatus] = useState('');
   const [creating, setCreating] = useState(false);
   const [receiving, setReceiving] = useState<PurchaseOrder | null>(null);
+  const [returning, setReturning] = useState<PurchaseOrder | null>(null);
   const params = { page, limit: LIMIT, status: status || undefined };
   const query = useQuery({
     queryKey: ordersKey(organizationId, params),
@@ -162,6 +164,19 @@ export function OrdersPanel() {
                               Recibir
                             </Button>
                           ) : null}
+                          {order.lines.some((l) =>
+                            /[1-9]/.test(
+                              subtractDecimal(l.received, l.returned),
+                            ),
+                          ) ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setReturning(order)}
+                            >
+                              Devolver
+                            </Button>
+                          ) : null}
                           {order.status === 'DRAFT' ||
                           order.status === 'SENT' ? (
                             <Button
@@ -193,6 +208,7 @@ export function OrdersPanel() {
       </QueryState>
       <OrderDialog open={creating} onClose={() => setCreating(false)} />
       <ReceiveDialog order={receiving} onClose={() => setReceiving(null)} />
+      <ReturnDialog order={returning} onClose={() => setReturning(null)} />
     </div>
   );
 }
