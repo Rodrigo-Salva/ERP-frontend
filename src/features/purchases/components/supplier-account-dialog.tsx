@@ -25,6 +25,7 @@ const KINDS = {
   PURCHASE: 'Compra al crédito',
   PAYMENT: 'Pago',
   VOID: 'Pago anulado',
+  RETURN: 'Devolución',
 };
 type Entry = SupplierAccount['entries'][number];
 
