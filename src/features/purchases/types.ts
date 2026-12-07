@@ -15,7 +15,7 @@ export interface SupplierAccount {
   balance: Decimal;
   entries: Array<{
     id: string;
-    kind: 'PURCHASE' | 'PAYMENT' | 'VOID';
+    kind: 'PURCHASE' | 'PAYMENT' | 'VOID' | 'RETURN';
     at: string;
     detail: string;
     amount: Decimal;
@@ -34,6 +34,8 @@ export interface PurchaseLine {
   name: string | null;
   quantity: Decimal;
   received: Decimal;
+  /** Lo que ya se devolvió al proveedor. */
+  returned: Decimal;
   unitCost: Decimal;
 }
 
