@@ -1,4 +1,4 @@
-# Frontend del ERP - completo
+# Frontend del ERP - completoERP
 
 Interfaz web con **Next.js 16 (App Router)**, React 19, TypeScript estricto, Tailwind CSS 4, TanStack Query y React Hook Form + Zod. Consume la API del [backend](../backend/README.md); la especificación está en [ERP-SPEC.md](../docs/ERP-SPEC.md).
 
