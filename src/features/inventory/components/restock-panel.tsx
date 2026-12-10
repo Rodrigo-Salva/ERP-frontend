@@ -3,11 +3,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useOrganization } from '@/components/providers/organization-context';
+import { Button } from '@/components/ui/button';
 import { ClientPaged } from '@/components/ui/data/client-paged';
 import { EmptyBlock, QueryState } from '@/components/ui/data/query-state';
 import { Table, TD, TH, THead, TR } from '@/components/ui/data/table';
 import { Select } from '@/components/ui/forms/select';
 import { api } from '@/lib/api/client';
+import { useApiMutation } from '@/lib/hooks/use-api-mutation';
 import { formatQuantity } from '@/lib/money';
 import { useWarehouses } from '@/lib/queries/reference';
 
@@ -19,6 +21,9 @@ interface Suggestion {
   sold: string;
   pending: string;
   suggested: string;
+  supplierId: string | null;
+  supplierName: string | null;
+  unitCost: string;
 }
 
 export function RestockPanel() {
@@ -92,42 +97,111 @@ export function RestockPanel() {
           }
         >
           {(all) => (
-            <ClientPaged items={all}>
-              {(items) => (
-                <Table>
-                  <THead>
-                    <TR>
-                      <TH>Artículo</TH>
-                      <TH numeric>Existencias</TH>
-                      <TH numeric>Vendido</TH>
-                      <TH numeric>Ya pedido</TH>
-                      <TH numeric>Comprar</TH>
-                    </TR>
-                  </THead>
-                  <tbody>
-                    {items.map((item) => (
-                      <TR key={item.variantId}>
-                        <TD>
-                          <span className="font-medium">{item.name}</span>
-                          <span className="block text-xs text-muted-foreground">
-                            {item.sku}
-                          </span>
-                        </TD>
-                        <TD numeric>{quantity(item.quantity)}</TD>
-                        <TD numeric>{quantity(item.sold)}</TD>
-                        <TD numeric>{quantity(item.pending)}</TD>
-                        <TD numeric>
-                          <strong>{quantity(item.suggested)}</strong>
-                        </TD>
+            <div className="space-y-3">
+              <OrderButtons
+                key={`${warehouseId}:${days}`}
+                warehouseId={warehouseId}
+                items={all}
+              />
+              <ClientPaged items={all}>
+                {(items) => (
+                  <Table>
+                    <THead>
+                      <TR>
+                        <TH>Artículo</TH>
+                        <TH>Proveedor</TH>
+                        <TH numeric>Existencias</TH>
+                        <TH numeric>Vendido</TH>
+                        <TH numeric>Ya pedido</TH>
+                        <TH numeric>Comprar</TH>
                       </TR>
-                    ))}
-                  </tbody>
-                </Table>
-              )}
-            </ClientPaged>
+                    </THead>
+                    <tbody>
+                      {items.map((item) => (
+                        <TR key={item.variantId}>
+                          <TD>
+                            <span className="font-medium">{item.name}</span>
+                            <span className="block text-xs text-muted-foreground">
+                              {item.sku}
+                            </span>
+                          </TD>
+                          <TD>{item.supplierName ?? '—'}</TD>
+                          <TD numeric>{quantity(item.quantity)}</TD>
+                          <TD numeric>{quantity(item.sold)}</TD>
+                          <TD numeric>{quantity(item.pending)}</TD>
+                          <TD numeric>
+                            <strong>{quantity(item.suggested)}</strong>
+                          </TD>
+                        </TR>
+                      ))}
+                    </tbody>
+                  </Table>
+                )}
+              </ClientPaged>
+            </div>
           )}
         </QueryState>
       )}
+    </div>
+  );
+}
+
+/** Un borrador de compra por proveedor, con lo sugerido y el último costo. */
+function OrderButtons({
+  warehouseId,
+  items,
+}: {
+  warehouseId: string;
+  items: Suggestion[];
+}) {
+  const { organizationId } = useOrganization();
+  const [created, setCreated] = useState<string[]>([]);
+  const suppliers = new Map<string, { name: string; items: Suggestion[] }>();
+  for (const item of items) {
+    if (!item.supplierId) continue;
+    const group = suppliers.get(item.supplierId) ?? {
+      name: item.supplierName ?? '',
+      items: [],
+    };
+    group.items.push(item);
+    suppliers.set(item.supplierId, group);
+  }
+  const mutation = useApiMutation({
+    mutationFn: (supplierId: string) =>
+      api.post<unknown>(`/organizations/${organizationId}/purchase-orders`, {
+        body: {
+          warehouseId,
+          supplierId,
+          // Una orden admite hasta 100 artículos.
+          lines: suppliers
+            .get(supplierId)!
+            .items.slice(0, 100)
+            .map((i) => ({
+              variantId: i.variantId,
+              quantity: i.suggested,
+              unitCost: i.unitCost,
+            })),
+        },
+      }),
+    invalidate: [['organizations', organizationId, 'purchases']],
+    successMessage: 'Borrador creado: revísalo y envíalo en Compras',
+    onSuccess: (_, supplierId) => setCreated((all) => [...all, supplierId]),
+  });
+  if (suppliers.size === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {[...suppliers].map(([id, group]) => (
+        <Button
+          key={id}
+          variant="outline"
+          onClick={() => mutation.mutate(id)}
+          disabled={mutation.isPending || created.includes(id)}
+        >
+          {created.includes(id)
+            ? `Orden creada: ${group.name}`
+            : `Crear orden para ${group.name} (${group.items.length})`}
+        </Button>
+      ))}
     </div>
   );
 }
