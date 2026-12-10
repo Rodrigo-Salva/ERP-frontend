@@ -133,3 +133,38 @@ export function exportUrl(
   const text = params.toString();
   return `/api/bff${base(o)}/${type}/${format}${text ? `?${text}` : ''}`;
 }
+
+export interface ProductEarning {
+  variantId: string;
+  sku: string;
+  name: string;
+  units: Decimal;
+  revenue: Decimal;
+  profit: Decimal;
+  margin: Decimal;
+}
+
+export interface ProductInsights {
+  days: number;
+  best: ProductEarning[];
+  weakest: ProductEarning[];
+  idle: Array<{
+    variantId: string;
+    sku: string;
+    name: string;
+    quantity: Decimal;
+    value: Decimal;
+  }>;
+  idleCount: number;
+  idleValue: Decimal;
+}
+
+export const fetchProductInsights = (
+  o: string,
+  query: { days: string; branchId?: string },
+  signal?: AbortSignal,
+) =>
+  api.get<ProductInsights>(`/organizations/${o}/product-insights`, {
+    query: { days: query.days, branchId: query.branchId || undefined },
+    signal,
+  });
