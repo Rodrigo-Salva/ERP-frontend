@@ -514,6 +514,58 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Confirmar gasto' }).click();
   await expect(fixed.getByText('Registrado este mes')).toBeVisible();
 
+  // Promoción: llevando 3 galletas paga 2.00.
+  await go(page, organizationId, 'products');
+  await page
+    .getByRole('row', { name: /Galleta/ })
+    .getByRole('button', { name: /Variantes/ })
+    .click();
+  await variants.getByRole('button', { name: 'Editar' }).click();
+  await variants.getByLabel('Promoción: llevando (opcional)').fill('3');
+  await variants.getByLabel('Paga en total').fill('2.00');
+  await variants.getByRole('button', { name: 'Guardar variante' }).click();
+  await expect(
+    variants.getByRole('button', { name: 'Agregar variante' }),
+  ).toBeVisible();
+  await go(page, organizationId, 'sales');
+  await page.getByLabel('Buscar artículo').fill('GALLETA');
+  await page.getByRole('button', { name: /^Galleta GALLETA-1/ }).click();
+  await page.getByLabel('Cantidad de Galleta').fill('3');
+  await expect(page.getByText(/Promo: 3 por/)).toBeVisible();
+  await page.getByRole('button', { name: 'Cobrar' }).click();
+  await expect(checkout.getByText('S/ 2.00').first()).toBeVisible();
+  await checkout.getByRole('button', { name: 'Confirmar venta' }).click();
+  await expect(receipt).toBeVisible();
+  await receipt.getByRole('button', { name: 'Cerrar' }).last().click();
+
+  // Vencimiento anotado a mano: aparece en la lista y en el resumen del día.
+  const soon = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  await go(page, organizationId, 'inventory');
+  await page.getByRole('tab', { name: 'Vencimientos' }).click();
+  await page.getByRole('button', { name: 'Anotar vencimiento' }).click();
+  const expiry = page.getByRole('dialog', { name: 'Anotar vencimiento' });
+  await expiry.getByLabel('Buscar artículo').fill('GALLETA');
+  await expiry.getByRole('button', { name: /^Galleta GALLETA-1/ }).click();
+  await expiry.getByLabel('Cantidad').fill('4');
+  await expiry.getByLabel('Vence el').fill(soon);
+  await expiry.getByRole('button', { name: 'Guardar' }).click();
+  await expect(
+    page.getByRole('row', { name: /Galleta.*Por vencer.*4/ }),
+  ).toBeVisible();
+
+  await go(page, organizationId, 'reports');
+  await page.getByRole('tab', { name: 'Resumen del día' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Cómo te pagaron' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Vence en los próximos 7 días' }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('day-summary.png'),
+    fullPage: true,
+  });
+
   // 8. Cerrar sesión descarta la cookie y protege las rutas.
   await page.getByRole('button', { name: 'Salir' }).click();
   await page.getByRole('button', { name: 'Sí, salir' }).click();
