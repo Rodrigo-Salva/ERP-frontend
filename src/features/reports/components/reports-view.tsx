@@ -41,6 +41,7 @@ import {
   type ReportType,
   type SalesReport,
 } from '../api';
+import { ProductsTab } from './products-tab';
 
 const LIMIT = 20;
 
@@ -735,6 +736,11 @@ export function ReportsView() {
     },
     ...(isManager
       ? [
+          {
+            key: 'products',
+            label: 'Productos',
+            content: <ProductsTab branchId={filters.branchId} />,
+          },
           {
             key: 'inventory',
             label: 'Valoración',
