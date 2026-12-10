@@ -44,6 +44,14 @@ const schema = z.object({
     .string()
     .trim()
     .regex(/^$|^(0|[1-9]\d{0,11})(\.\d{1,3})?$/, 'Cantidad no válida'),
+  promoQty: z
+    .string()
+    .trim()
+    .regex(/^$|^(0|[1-9]\d{0,11})(\.\d{1,3})?$/, 'Cantidad no válida'),
+  promoPrice: z
+    .string()
+    .trim()
+    .regex(/^$|^(0|[1-9]\d{0,13})(\.\d{1,4})?$/, 'Importe no válido'),
 });
 type Values = z.input<typeof schema>;
 
@@ -232,6 +240,8 @@ function VariantForm({
       cost: variant?.cost ?? '',
       wholesalePrice: variant?.wholesalePrice ?? '',
       wholesaleMinQty: variant?.wholesaleMinQty ?? '',
+      promoQty: variant?.promoQty ?? '',
+      promoPrice: variant?.promoPrice ?? '',
     },
   });
   const errors = form.formState.errors;
@@ -255,6 +265,8 @@ function VariantForm({
         cost: v.cost,
         wholesalePrice: v.wholesalePrice || null,
         wholesaleMinQty: v.wholesaleMinQty || null,
+        promoQty: v.promoQty || null,
+        promoPrice: v.promoPrice || null,
       };
       return variant
         ? updateVariant(organizationId, productId, variant.id, body)
@@ -327,6 +339,30 @@ function VariantForm({
             id="v-wholesale-min"
             inputMode="decimal"
             {...form.register('wholesaleMinQty')}
+          />
+        </FormField>
+        <FormField
+          id="v-promo-qty"
+          label="Promoción: llevando (opcional)"
+          error={errors.promoQty?.message}
+        >
+          <Input
+            id="v-promo-qty"
+            inputMode="decimal"
+            placeholder="3"
+            {...form.register('promoQty')}
+          />
+        </FormField>
+        <FormField
+          id="v-promo-price"
+          label="Paga en total"
+          error={errors.promoPrice?.message}
+        >
+          <Input
+            id="v-promo-price"
+            inputMode="decimal"
+            placeholder="10.00"
+            {...form.register('promoPrice')}
           />
         </FormField>
       </div>

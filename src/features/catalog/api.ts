@@ -102,6 +102,8 @@ export const fetchVariants = (
   );
 
 export interface VariantBody {
+  promoQty?: string | null;
+  promoPrice?: string | null;
   name?: string;
   sku?: string;
   barcode?: string | null;

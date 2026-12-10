@@ -206,6 +206,8 @@ export function PosView({ session }: { session: CashSession }) {
                   stock: option.stock,
                   wholesalePrice: option.wholesalePrice,
                   wholesaleMinQty: option.wholesaleMinQty,
+                  promoQty: option.promoQty,
+                  promoPrice: option.promoPrice,
                 },
               })
             }

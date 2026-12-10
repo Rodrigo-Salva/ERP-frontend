@@ -67,6 +67,12 @@ export function CartPanel({
                   {line.sku} · {money(effectivePrice(line))} c/u
                   {effectivePrice(line) !== line.price ? ' (por mayor)' : ''}
                 </p>
+                {line.promoQty && line.promoPrice ? (
+                  <p className="text-xs font-medium text-primary">
+                    Promo: {formatQuantity(line.promoQty, locale)} por{' '}
+                    {money(line.promoPrice)}
+                  </p>
+                ) : null}
                 {exceedsStock(line) ? (
                   <p role="status" className="mt-1 text-xs text-danger">
                     Stock disponible: {formatQuantity(line.stock!, locale)}
@@ -142,8 +148,8 @@ export function CartPanel({
           </span>
         </div>
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          Sin descuentos ni impuestos. Verás el total final antes de confirmar
-          el pago.
+          Sin descuentos manuales ni impuestos. Verás el total final antes de
+          confirmar el pago.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button

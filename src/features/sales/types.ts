@@ -69,6 +69,8 @@ export interface VariantHit {
   stock?: Decimal;
   wholesalePrice?: Decimal | null;
   wholesaleMinQty?: Decimal | null;
+  promoQty?: Decimal | null;
+  promoPrice?: Decimal | null;
   presentations?: Array<{
     id: string;
     name: string;
@@ -90,6 +92,8 @@ export interface SaleOption {
   stock?: Decimal;
   wholesalePrice?: Decimal;
   wholesaleMinQty?: Decimal;
+  promoQty?: Decimal;
+  promoPrice?: Decimal;
 }
 
 export interface Quote {
@@ -126,6 +130,8 @@ export const saleOptions = (v: VariantHit): SaleOption[] => {
     stock: v.stock,
     wholesalePrice: v.wholesalePrice ?? undefined,
     wholesaleMinQty: v.wholesaleMinQty ?? undefined,
+    promoQty: v.promoQty ?? undefined,
+    promoPrice: v.promoPrice ?? undefined,
   };
   return [
     unit,
@@ -134,6 +140,8 @@ export const saleOptions = (v: VariantHit): SaleOption[] => {
       // El precio por mayor es de la unidad suelta.
       wholesalePrice: undefined,
       wholesaleMinQty: undefined,
+      promoQty: undefined,
+      promoPrice: undefined,
       presentationId: p.id,
       factor: p.factor,
       barcode: p.barcode,

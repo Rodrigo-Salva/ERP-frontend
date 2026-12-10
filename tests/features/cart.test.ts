@@ -148,3 +148,24 @@ describe('carrito', () => {
     expect(estimateSubtotal(cart)).toBe('4.80');
   });
 });
+
+describe('promoción por cantidad', () => {
+  const subtotal = (quantity: string) =>
+    Number(
+      estimateSubtotal([
+        {
+          ...agua,
+          promoQty: '3',
+          promoPrice: '6.00',
+          quantity,
+          discountRate: '0',
+        },
+      ]),
+    );
+
+  it('cobra la promoción por cada grupo completo y el resto normal', () => {
+    expect(subtotal('2')).toBe(5);
+    expect(subtotal('3')).toBe(6);
+    expect(subtotal('7')).toBe(14.5);
+  });
+});

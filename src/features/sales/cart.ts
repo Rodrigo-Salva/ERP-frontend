@@ -3,6 +3,7 @@ import {
   compareDecimal,
   isDecimal,
   multiplyDecimal,
+  subtractDecimal,
 } from '@/lib/decimal';
 import type { Decimal } from '@/lib/api/types';
 
@@ -15,6 +16,9 @@ export interface CartLine {
   price: Decimal;
   wholesalePrice?: Decimal;
   wholesaleMinQty?: Decimal;
+  /** "promoQty unidades por promoPrice". */
+  promoQty?: Decimal;
+  promoPrice?: Decimal;
   quantity: string;
   discountRate: string;
   /** Existencias vistas al añadirlo; solo para avisar, el servidor decide. */
@@ -41,6 +45,23 @@ export const effectivePrice = (line: CartLine): Decimal =>
   compareDecimal(line.quantity, line.wholesaleMinQty) >= 0
     ? line.wholesalePrice
     : line.price;
+
+/** Lo que se ahorra por cada grupo completo de la promoción. */
+export function promoSavings(line: CartLine): Decimal {
+  if (!line.promoQty || !line.promoPrice || !isDecimal(line.quantity))
+    return '0';
+  const perGroup = subtractDecimal(
+    multiplyDecimal(effectivePrice(line), line.promoQty),
+    line.promoPrice,
+  );
+  if (compareDecimal(perGroup, '0') <= 0) return '0';
+  // Cantidades y grupos tienen como máximo 3 decimales: la división es exacta.
+  const groups = Math.floor(
+    Math.round(Number(line.quantity) * 1000) /
+      Math.round(Number(line.promoQty) * 1000),
+  );
+  return multiplyDecimal(perGroup, String(groups));
+}
 
 /** La unidad y cada presentación de un artículo son líneas distintas. */
 export const lineKey = (line: {
@@ -125,14 +146,20 @@ export const isCartValid = (cart: CartLine[]): boolean =>
   cart.length > 0 && cart.every(isLineValid);
 
 /**
- * Subtotal ESTIMADO (precio × cantidad, sin descuentos ni impuestos) para orientar al
+ * Subtotal ESTIMADO (con promociones, sin descuentos manuales ni impuestos) para orientar al
  * cajero mientras arma la venta. El total oficial lo calcula el servidor al cobrar.
  */
 export function estimateSubtotal(cart: CartLine[]): Decimal {
   return cart.reduce(
     (sum, line) =>
       isLineValid(line)
-        ? addDecimal(sum, multiplyDecimal(effectivePrice(line), line.quantity))
+        ? addDecimal(
+            sum,
+            subtractDecimal(
+              multiplyDecimal(effectivePrice(line), line.quantity),
+              promoSavings(line),
+            ),
+          )
         : sum,
     '0',
   );
