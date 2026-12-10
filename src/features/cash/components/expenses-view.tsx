@@ -11,6 +11,7 @@ import { Table, TD, TH, THead, TR } from '@/components/ui/data/table';
 import { useBranches, useExpenseCategories } from '@/lib/queries/reference';
 import { useExpenses } from '../hooks';
 import { ExpenseDialog } from './expense-dialog';
+import { RecurringExpenses } from './recurring-expenses';
 
 const LIMIT = 20;
 
@@ -35,6 +36,7 @@ export function ExpensesView() {
           <Button onClick={() => setCreating(true)}>Registrar gasto</Button>
         }
       />
+      <RecurringExpenses />
       <QueryState
         query={expenses}
         isEmpty={(d) => d.items.length === 0}
