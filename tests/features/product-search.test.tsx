@@ -7,6 +7,7 @@ import { ProductSearch } from '@/features/sales/components/product-search';
 const mocks = vi.hoisted(() => ({ search: vi.fn(), notify: vi.fn() }));
 vi.mock('@/features/sales/api', () => ({
   searchVariants: mocks.search,
+  fetchFavorites: () => Promise.resolve({ items: [] }),
   variantSearchKey: (o: string) => ['organizations', o, 'variant-search'],
 }));
 vi.mock('@/components/providers/organization-context', () => ({

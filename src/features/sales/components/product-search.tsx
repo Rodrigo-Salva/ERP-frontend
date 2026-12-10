@@ -10,6 +10,7 @@ import { formatQuantity } from '@/lib/money';
 import { searchVariants, variantSearchKey } from '../api';
 import { useVariantSearch } from '../hooks';
 import { saleOptions, type SaleOption } from '../types';
+import { Favorites } from './favorites';
 
 interface ProductSearchProps {
   onPick: (option: SaleOption) => void;
@@ -130,7 +131,10 @@ export function ProductSearch({ onPick, warehouseId }: ProductSearchProps) {
           ) : null}
         </ul>
       ) : (
-        <div className="grid min-h-56 place-items-center rounded-xl border border-dashed border-border bg-muted/30 p-6 text-center">
+        <Favorites warehouseId={warehouseId} onPick={pick} />
+      )}
+      {text.trim() ? null : (
+        <div className="grid min-h-40 place-items-center rounded-xl border border-dashed border-border bg-muted/30 p-6 text-center">
           <div>
             <ScanBarcode
               aria-hidden
