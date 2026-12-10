@@ -19,6 +19,8 @@ export interface SalesReport {
   saleCount: number;
   gross: Decimal;
   discount: Decimal;
+  /** Lo vendido al fiado. */
+  credit?: Decimal;
   salesTotal: Decimal;
   returnsTotal: Decimal;
   netTax: Decimal;

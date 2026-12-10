@@ -41,6 +41,7 @@ import {
   type ReportType,
   type SalesReport,
 } from '../api';
+import { DayTab } from './day-tab';
 import { ProductsTab } from './products-tab';
 
 const LIMIT = 20;
@@ -729,6 +730,11 @@ export function ReportsView() {
   const filterKey = JSON.stringify(filters);
   const tabs = [
     { key: 'sales', label: 'Ventas', content: <SalesTab filters={filters} /> },
+    {
+      key: 'day',
+      label: 'Resumen del día',
+      content: <DayTab branchId={filters.branchId} today={today} />,
+    },
     {
       key: 'cash',
       label: 'Caja',
