@@ -32,7 +32,8 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           {
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=()',
+            // La cámara solo la usa la propia app, para escanear códigos.
+            value: 'camera=(self), microphone=(), geolocation=()',
           },
         ],
       },

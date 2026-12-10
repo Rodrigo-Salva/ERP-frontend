@@ -10,6 +10,7 @@ import { formatQuantity } from '@/lib/money';
 import { searchVariants, variantSearchKey } from '../api';
 import { useVariantSearch } from '../hooks';
 import { saleOptions, type SaleOption } from '../types';
+import { CameraScanner } from './camera-scanner';
 import { Favorites } from './favorites';
 
 interface ProductSearchProps {
@@ -37,8 +38,8 @@ export function ProductSearch({ onPick, warehouseId }: ProductSearchProps) {
     input.current?.focus();
   }
 
-  async function onEnter() {
-    const q = text.trim();
+  async function addByCode(code: string) {
+    const q = code.trim();
     if (!q) return;
     const page = await queryClient.fetchQuery({
       queryKey: [...variantSearchKey(organizationId), q, warehouseId],
@@ -60,7 +61,18 @@ export function ProductSearch({ onPick, warehouseId }: ProductSearchProps) {
           ? options[0]
           : undefined;
     if (only) pick(only);
+    // Si no hay una coincidencia clara, quedan los resultados a la vista.
+    else setText(q);
   }
+
+  const add = (code: string) =>
+    void addByCode(code).catch((error: unknown) =>
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo buscar el artículo. Intenta nuevamente.',
+      ),
+    );
 
   return (
     <div className="space-y-3">
@@ -77,13 +89,7 @@ export function ProductSearch({ onPick, warehouseId }: ProductSearchProps) {
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               event.preventDefault();
-              void onEnter().catch((error: unknown) =>
-                toast.error(
-                  error instanceof Error
-                    ? error.message
-                    : 'No se pudo buscar el artículo. Intenta nuevamente.',
-                ),
-              );
+              add(text);
             }
           }}
           placeholder="Buscar o escanear código de barras"
@@ -91,6 +97,7 @@ export function ProductSearch({ onPick, warehouseId }: ProductSearchProps) {
           className="h-12 pl-10"
         />
       </div>
+      <CameraScanner onCode={add} />
       {text.trim() ? (
         <ul className="max-h-[50vh] divide-y divide-border overflow-y-auto rounded-md border border-border bg-card">
           {results.error ? (
