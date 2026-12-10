@@ -89,6 +89,16 @@ function Body({ product }: { product: Product }) {
     successMessage: 'Variante actualizada',
   });
 
+  const favorite = useApiMutation({
+    mutationFn: (variant: Variant) =>
+      updateVariant(organizationId, product.id, variant.id, {
+        favorite: !variant.favorite,
+      }),
+    invalidate: [['organizations', organizationId]],
+    successMessage: (v: Variant) =>
+      v.favorite ? 'Añadido a favoritos' : 'Quitado de favoritos',
+  });
+
   return (
     <div className="space-y-4">
       <QueryState query={query}>
@@ -135,6 +145,17 @@ function Body({ product }: { product: Product }) {
                           >
                             Editar
                           </Button>
+                          {!variant.archivedAt ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-pressed={variant.favorite ?? false}
+                              disabled={favorite.isPending}
+                              onClick={() => favorite.mutate(variant)}
+                            >
+                              {variant.favorite ? '★' : '☆'} Favorito
+                            </Button>
+                          ) : null}
                           {!variant.archivedAt ? (
                             <Button
                               variant="ghost"
