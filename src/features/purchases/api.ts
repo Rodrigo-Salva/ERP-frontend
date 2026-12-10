@@ -117,7 +117,12 @@ export const receiveOrder = (
   id: string,
   body: {
     credit?: boolean;
-    lines: Array<{ lineId: string; quantity: string; unitCost: string }>;
+    lines: Array<{
+      lineId: string;
+      quantity: string;
+      unitCost: string;
+      expiresOn?: string;
+    }>;
   },
   idempotencyKey = newIdempotencyKey(),
 ) =>

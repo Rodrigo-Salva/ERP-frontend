@@ -9,6 +9,7 @@ import { Tabs } from '@/components/ui/data/tabs';
 import { useBranches } from '@/lib/queries/reference';
 import { AdjustDialog } from './adjust-dialog';
 import { CountPanel } from './count-panel';
+import { ExpiryPanel } from './expiry-panel';
 import { RestockPanel } from './restock-panel';
 import { BalancesPanel, LowStockPanel, MovementsPanel } from './stock-panels';
 import { TransfersPanel } from './transfers-panel';
@@ -32,6 +33,11 @@ export function InventoryView() {
       content: <MovementsPanel key={branchId} branchId={filter} />,
     },
     { key: 'low', label: 'Stock bajo', content: <LowStockPanel /> },
+    {
+      key: 'expiry',
+      label: 'Vencimientos',
+      content: <ExpiryPanel key={branchId} branchId={filter} />,
+    },
     ...(isManager
       ? [
           { key: 'restock', label: 'Qué comprar', content: <RestockPanel /> },

@@ -62,6 +62,7 @@ function Body({
     const line = order.lines.find((l) => l.id === lineId)!;
     return subtractDecimal(line.quantity, line.received);
   };
+  const [expiry, setExpiry] = useState<Record<string, string>>({});
   const [rows, setRows] = useState<
     Record<string, { quantity: string; unitCost: string }>
   >(() =>
@@ -97,6 +98,7 @@ function Body({
           lineId: line.id,
           quantity: row.quantity,
           unitCost: row.unitCost,
+          ...(expiry[line.id] ? { expiresOn: expiry[line.id] } : {}),
         })),
       };
       return receiveOrder(organizationId, order.id, body, idem.keyFor(body));
@@ -161,6 +163,20 @@ function Body({
               }
               className="text-right"
             />
+            {done ? null : (
+              <label className="flex items-center gap-2 text-xs text-muted-foreground sm:col-span-3">
+                Vence el (opcional)
+                <Input
+                  type="date"
+                  aria-label={`Vencimiento de ${line.name ?? line.sku}`}
+                  value={expiry[line.id] ?? ''}
+                  onChange={(e) =>
+                    setExpiry({ ...expiry, [line.id]: e.target.value })
+                  }
+                  className="w-44"
+                />
+              </label>
+            )}
           </div>
         );
       })}
