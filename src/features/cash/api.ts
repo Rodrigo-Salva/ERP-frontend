@@ -76,3 +76,42 @@ export const createExpense = (
   },
   idempotencyKey = newIdempotencyKey(),
 ) => api.post<Expense>(`${base(o)}/expenses`, { body, idempotencyKey });
+
+export interface RecurringExpense {
+  id: string;
+  branchId: string;
+  categoryId: string;
+  description: string;
+  amount: Decimal;
+  dayOfMonth: number;
+  paidThisMonth: boolean;
+}
+
+export const fetchRecurring = (o: string, signal?: AbortSignal) =>
+  api.get<{ items: RecurringExpense[] }>(`${base(o)}/recurring-expenses`, {
+    signal,
+  });
+
+export const createRecurring = (
+  o: string,
+  body: Pick<
+    RecurringExpense,
+    'branchId' | 'categoryId' | 'description' | 'amount' | 'dayOfMonth'
+  >,
+) => api.post<unknown>(`${base(o)}/recurring-expenses`, { body });
+
+export const archiveRecurring = (o: string, id: string) =>
+  api.post<unknown>(`${base(o)}/recurring-expenses/${id}/archive`, {
+    body: {},
+  });
+
+export const registerRecurring = (
+  o: string,
+  id: string,
+  body: { cashSessionId?: string },
+  idempotencyKey: string,
+) =>
+  api.post<unknown>(`${base(o)}/recurring-expenses/${id}/register`, {
+    body,
+    idempotencyKey,
+  });
