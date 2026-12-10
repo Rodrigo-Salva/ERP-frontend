@@ -29,6 +29,8 @@ export interface Variant {
   presentations?: Presentation[];
   wholesalePrice?: Decimal | null;
   wholesaleMinQty?: Decimal | null;
+  /** Sale como botón en el punto de venta. */
+  favorite?: boolean;
   id: string;
   productId: string;
   name: string;

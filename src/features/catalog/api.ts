@@ -108,6 +108,7 @@ export interface VariantBody {
   price?: string;
   cost?: string;
   archived?: boolean;
+  favorite?: boolean;
 }
 
 export const createVariant = (
