@@ -478,6 +478,42 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
+  // Favorito: aparece como botón en la venta y se agrega con un toque.
+  await go(page, organizationId, 'products');
+  await page
+    .getByRole('row', { name: /Galleta/ })
+    .getByRole('button', { name: /Variantes/ })
+    .click();
+  await variants.getByRole('button', { name: /Favorito/ }).click();
+  await expect(
+    variants.getByRole('button', { name: /Favorito/ }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await go(page, organizationId, 'sales');
+  const quick = page.getByRole('region', { name: 'Favoritos' });
+  await quick.getByRole('button', { name: /Galleta/ }).click();
+  await expect(page.getByLabel('Cantidad de Galleta')).toBeVisible();
+
+  // Reporte por producto.
+  await go(page, organizationId, 'reports');
+  await page.getByRole('tab', { name: 'Productos' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Los que más ganancia dejan' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('cell', { name: /Galleta/ }).first(),
+  ).toBeVisible();
+
+  // Gasto fijo: se anota y se registra una vez en el mes.
+  await go(page, organizationId, 'expenses');
+  await page.getByRole('button', { name: 'Agregar gasto fijo' }).click();
+  await page.getByLabel('Concepto').fill('Alquiler del local');
+  await page.getByLabel('Importe mensual').fill('300');
+  await page.getByRole('button', { name: 'Guardar gasto fijo' }).click();
+  const fixed = page.getByRole('region', { name: 'Gastos fijos' });
+  await fixed.getByRole('button', { name: 'Registrar' }).click();
+  await page.getByRole('button', { name: 'Confirmar gasto' }).click();
+  await expect(fixed.getByText('Registrado este mes')).toBeVisible();
+
   // 8. Cerrar sesión descarta la cookie y protege las rutas.
   await page.getByRole('button', { name: 'Salir' }).click();
   await page.getByRole('button', { name: 'Sí, salir' }).click();
