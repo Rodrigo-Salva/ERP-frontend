@@ -20,6 +20,16 @@ export const searchVariants = (
     signal,
   });
 
+export const fetchFavorites = (
+  o: string,
+  warehouseId?: string,
+  signal?: AbortSignal,
+) =>
+  api.get<Page<VariantHit>>(`${base(o)}/variants`, {
+    query: { favorite: 'true', limit: 30, warehouseId },
+    signal,
+  });
+
 export const variantSearchKey = (o: string) =>
   ['organizations', o, 'variant-search'] as const;
 
