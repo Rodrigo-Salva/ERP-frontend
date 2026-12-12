@@ -68,9 +68,17 @@ export const confirmSale = (
   expectedTotal: Decimal,
   idempotencyKey = newIdempotencyKey(),
   credit = false,
+  rewards?: Decimal,
+  layawayId?: string,
 ) =>
   api.post<Sale>(`${base(o)}/sales/${id}/confirm`, {
-    body: { payments, expectedTotal, ...(credit ? { credit } : {}) },
+    body: {
+      payments,
+      expectedTotal,
+      ...(credit ? { credit } : {}),
+      ...(rewards ? { rewards } : {}),
+      ...(layawayId ? { layawayId } : {}),
+    },
     idempotencyKey,
   });
 
@@ -111,3 +119,78 @@ export const fetchSale = (o: string, id: string, signal?: AbortSignal) =>
 
 export const fetchReceipt = (o: string, id: string, signal?: AbortSignal) =>
   api.get<Sale>(`${base(o)}/sales/${id}/receipt`, { signal });
+
+export const fetchCombos = (o: string, signal?: AbortSignal) =>
+  api.get<Array<{ id: string; name: string; price: string }>>(
+    `${base(o)}/combos`,
+    { signal },
+  );
+
+/** Saldo de puntos del cliente que se está atendiendo. */
+export const fetchRewards = (
+  o: string,
+  customerId: string,
+  signal?: AbortSignal,
+) =>
+  api.get<{ rewards: { balance: Decimal } }>(
+    `${base(o)}/customers/${customerId}/profile`,
+    { signal },
+  );
+
+export interface Layaway {
+  id: string;
+  customerId: string;
+  customerName: string;
+  total: Decimal;
+  deposited: Decimal;
+  balance: Decimal;
+  dueDate: string | null;
+  note: string | null;
+  createdAt: string;
+  lines: Array<{
+    variantId: string;
+    presentationId: string | null;
+    quantity: string;
+    discountRate: string;
+    sku: string;
+    name: string;
+    price: Decimal;
+  }>;
+}
+
+export const layawaysKey = (o: string) =>
+  ['organizations', o, 'layaways'] as const;
+
+export const fetchLayaways = (o: string, signal?: AbortSignal) =>
+  api.get<Page<Layaway>>(`${base(o)}/layaways`, {
+    query: { limit: 50 },
+    signal,
+  });
+
+export const createLayaway = (
+  o: string,
+  body: object,
+  idempotencyKey: string,
+) => api.post<unknown>(`${base(o)}/layaways`, { body, idempotencyKey });
+
+export const depositLayaway = (
+  o: string,
+  id: string,
+  body: object,
+  idempotencyKey: string,
+) =>
+  api.post<unknown>(`${base(o)}/layaways/${id}/deposits`, {
+    body,
+    idempotencyKey,
+  });
+
+export const cancelLayaway = (
+  o: string,
+  id: string,
+  body: object,
+  idempotencyKey: string,
+) =>
+  api.post<unknown>(`${base(o)}/layaways/${id}/cancel`, {
+    body,
+    idempotencyKey,
+  });

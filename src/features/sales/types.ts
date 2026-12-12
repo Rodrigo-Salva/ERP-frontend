@@ -59,12 +59,13 @@ export interface Sale {
 
 export interface VariantHit {
   id: string;
+  productId: string;
   sku: string;
   barcode: string | null;
   name: string;
   isDefault: boolean;
   price: Decimal;
-  product: { name: string; unitId: string };
+  product: { name: string; unitId: string; imageUpdatedAt?: string | null };
   /** Existencias en el almacén consultado. */
   stock?: Decimal;
   wholesalePrice?: Decimal | null;
@@ -83,6 +84,8 @@ export interface VariantHit {
 /** Lo que se puede agregar al carrito: la unidad o una de sus presentaciones. */
 export interface SaleOption {
   variantId: string;
+  productId?: string;
+  imageVersion?: string | null;
   presentationId?: string;
   factor?: Decimal;
   sku: string;
@@ -123,6 +126,8 @@ export const variantLabel = (v: VariantHit): string =>
 export const saleOptions = (v: VariantHit): SaleOption[] => {
   const unit = {
     variantId: v.id,
+    productId: v.productId,
+    imageVersion: v.product.imageUpdatedAt,
     sku: v.sku,
     barcode: v.barcode,
     label: variantLabel(v),

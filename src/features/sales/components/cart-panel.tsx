@@ -1,11 +1,13 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { ShoppingBag, Trash2 } from 'lucide-react';
 import type { Dispatch } from 'react';
 import { useOrganization } from '@/components/providers/organization-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/forms/input';
 import { formatQuantity } from '@/lib/money';
+import { fetchCombos } from '../api';
 import {
   effectivePrice,
   estimateSubtotal,
@@ -34,7 +36,12 @@ export function CartPanel({
   onHold,
   onQuote,
 }: CartPanelProps) {
-  const { money, locale } = useOrganization();
+  const { organizationId, money, locale } = useOrganization();
+  const combos = useQuery({
+    queryKey: ['organizations', organizationId, 'combos'],
+    queryFn: ({ signal }) => fetchCombos(organizationId, signal),
+    staleTime: 60_000,
+  });
 
   if (cart.length === 0)
     return (
@@ -148,6 +155,9 @@ export function CartPanel({
           </span>
         </div>
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+          {combos.data?.length
+            ? `Los combos (${combos.data.map((c) => c.name).join(', ')}) se descuentan al cobrar. `
+            : ''}
           Sin descuentos manuales ni impuestos. Verás el total final antes de
           confirmar el pago.
         </p>
