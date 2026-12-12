@@ -35,7 +35,7 @@ export const openSession = (
 export const closeSession = (
   o: string,
   id: string,
-  body: { counted: Decimal },
+  body: { counted: Decimal; denominations?: Record<string, number> },
   idempotencyKey = newIdempotencyKey(),
 ) =>
   api.post<CashSession>(`${base(o)}/cash-sessions/${id}/close`, {
