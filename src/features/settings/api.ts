@@ -104,3 +104,19 @@ export const updateMember = (
   id: string,
   body: MembershipBody & { revoked?: boolean },
 ) => api.patch<unknown>(`${base(o)}/members/${id}`, { body });
+
+export interface BackupFile {
+  name: string;
+  size: number;
+  createdAt: string;
+}
+export interface BackupStatus {
+  enabled: boolean;
+  items: BackupFile[];
+}
+export const fetchBackups = (o: string, signal?: AbortSignal) =>
+  api.get<BackupStatus>(`${base(o)}/backups`, { signal });
+export const createBackup = (o: string) =>
+  api.post<{ items: BackupFile[] }>(`${base(o)}/backups`, { body: {} });
+export const backupUrl = (o: string, name: string) =>
+  `/api/bff${base(o)}/backups/file/${encodeURIComponent(name)}`;

@@ -3,6 +3,7 @@
 import { ThemeToggle } from '@/components/layout/shell/theme-toggle';
 import { PageHeader } from '@/components/ui/page-header';
 import { Tabs } from '@/components/ui/data/tabs';
+import { BackupsPanel } from './backups-panel';
 import { OrganizationForm } from './organization-form';
 import {
   BranchesPanel,
@@ -43,6 +44,7 @@ export function SettingsView() {
             content: <ExpenseCategoriesPanel />,
           },
           { key: 'team', label: 'Equipo', content: <TeamPanel /> },
+          { key: 'backups', label: 'Respaldos', content: <BackupsPanel /> },
           {
             key: 'appearance',
             label: 'Apariencia',
