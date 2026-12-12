@@ -1,5 +1,6 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useOrganization } from '@/components/providers/organization-context';
@@ -20,7 +21,8 @@ import {
 import { useIdempotency } from '@/lib/hooks/use-idempotency';
 import { cashKeys } from '@/lib/queries/cash';
 import { usePaymentMethods } from '@/lib/queries/reference';
-import { confirmSale, variantSearchKey } from '../api';
+import { confirmSale, fetchRewards, variantSearchKey } from '../api';
+import type { Layaway } from '../api';
 import type { Sale } from '../types';
 
 interface PaymentRow {
@@ -31,6 +33,8 @@ interface PaymentRow {
 interface CheckoutDialogProps {
   /** Borrador creado por el servidor, con los totales oficiales. */
   draft: Sale | null;
+  /** Separado que se entrega: su adelanto ya está pagado. */
+  layaway?: Layaway | null;
   onClose: () => void;
   onPaid: (sale: Sale) => void;
   /** El total dejó de coincidir con el servidor: hay que preparar el cobro de nuevo. */
@@ -39,6 +43,7 @@ interface CheckoutDialogProps {
 
 export function CheckoutDialog({
   draft,
+  layaway,
   onClose,
   onPaid,
   onTotalChanged,
@@ -56,6 +61,7 @@ export function CheckoutDialog({
           <CheckoutBody
             key={draft.id}
             draft={draft}
+            layaway={layaway ?? null}
             onCancel={requestClose}
             onPaid={onPaid}
             onTotalChanged={onTotalChanged}
@@ -68,11 +74,13 @@ export function CheckoutDialog({
 
 function CheckoutBody({
   draft,
+  layaway,
   onCancel,
   onPaid,
   onTotalChanged,
 }: {
   draft: Sale;
+  layaway: Layaway | null;
   onCancel: () => void;
   onPaid: (sale: Sale) => void;
   onTotalChanged: () => void;
@@ -83,6 +91,37 @@ function CheckoutBody({
   const active = methods.data?.filter((m) => !m.archivedAt) ?? [];
   const [rows, setRows] = useState<PaymentRow[]>([]);
   const [credit, setCredit] = useState(false);
+  const [rewardsText, setRewardsText] = useState('');
+  const customerId = draft.customerId;
+  const rewards = useQuery({
+    queryKey: [
+      'organizations',
+      organizationId,
+      'customers',
+      'rewards',
+      customerId,
+    ],
+    queryFn: ({ signal }) => fetchRewards(organizationId, customerId!, signal),
+    enabled: customerId !== null,
+  });
+  const balance = rewards.data?.rewards.balance ?? '0';
+  // Lo que se paga con puntos; nunca más que el saldo ni que el total.
+  const points =
+    isDecimal(rewardsText) &&
+    compareDecimal(rewardsText, balance) <= 0 &&
+    compareDecimal(rewardsText, draft.total) <= 0
+      ? rewardsText
+      : '0';
+  const pointsInvalid =
+    rewardsText !== '' &&
+    !(
+      isDecimal(rewardsText) &&
+      compareDecimal(rewardsText, balance) <= 0 &&
+      compareDecimal(rewardsText, draft.total) <= 0
+    );
+  // El adelanto del separado ya entró a la caja: solo se cobra lo que falta.
+  const advance = layaway?.deposited ?? '0';
+  const toPay = subtractDecimal(subtractDecimal(draft.total, points), advance);
 
   // Primera fila por defecto: efectivo (o el primer método) por el total exacto.
   const effective: PaymentRow[] =
@@ -91,7 +130,7 @@ function CheckoutBody({
       : [
           {
             methodId: (active.find((m) => m.isCash) ?? active[0]!).id,
-            amount: draft.total,
+            amount: toPay,
           },
         ];
 
@@ -107,7 +146,10 @@ function CheckoutBody({
     (sum, r) => (isDecimal(r.amount) ? addDecimal(sum, r.amount) : sum),
     '0',
   );
-  const diff = subtractDecimal(tendered, draft.total); // >=0 sobra (cambio), <0 falta
+  const diff = subtractDecimal(
+    addDecimal(addDecimal(tendered, points), advance),
+    draft.total,
+  ); // >=0 sobra (cambio), <0 falta
   const onCredit = credit && compareDecimal(diff, '0') < 0;
   const enough = onCredit || compareDecimal(diff, '0') >= 0;
   const methodOf = (id: string) => active.find((m) => m.id === id);
@@ -135,8 +177,16 @@ function CheckoutBody({
         draft.id,
         payments,
         draft.total,
-        idem.keyFor({ id: draft.id, payments, onCredit }),
+        idem.keyFor({
+          id: draft.id,
+          payments,
+          onCredit,
+          points,
+          layaway: layaway?.id,
+        }),
         onCredit,
+        compareDecimal(points, '0') > 0 ? points : undefined,
+        layaway?.id,
       );
     },
     onError: (error) => {
@@ -177,6 +227,9 @@ function CheckoutBody({
           value={money(draft.tax)}
         />
         <Line label="Total a cobrar" value={money(draft.total)} strong />
+        {layaway && compareDecimal(advance, '0') > 0 ? (
+          <Line label="Adelanto del separado" value={`-${money(advance)}`} />
+        ) : null}
       </dl>
 
       <fieldset className="space-y-2">
@@ -228,6 +281,31 @@ function CheckoutBody({
         ) : null}
       </fieldset>
 
+      {customerId && compareDecimal(balance, '0') > 0 ? (
+        <div className="space-y-1">
+          <label className="flex items-center gap-2 text-sm">
+            Usar puntos (tiene {money(balance)})
+            <Input
+              aria-label="Puntos a usar"
+              inputMode="decimal"
+              value={rewardsText}
+              aria-invalid={pointsInvalid}
+              onChange={(e) => {
+                setRewardsText(e.target.value);
+                // La fila de pago se recalcula sola, salvo que el cajero la haya cambiado.
+                setRows([]);
+              }}
+              className="w-28 text-right"
+            />
+          </label>
+          {pointsInvalid ? (
+            <p role="alert" className="text-xs text-danger">
+              No puede pasar del saldo ni del total.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       {draft.customerId ? (
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -271,7 +349,13 @@ function CheckoutBody({
         </Button>
         <Button
           onClick={() => mutation.mutate()}
-          disabled={mutation.isPending || !valid || !enough || !changeOk}
+          disabled={
+            mutation.isPending ||
+            !valid ||
+            !enough ||
+            !changeOk ||
+            pointsInvalid
+          }
         >
           {mutation.isPending ? 'Confirmando…' : 'Confirmar venta'}
         </Button>

@@ -12,13 +12,20 @@ import { ErrorBlock, LoadingBlock } from '@/components/ui/data/query-state';
 import { PageHeader } from '@/components/ui/page-header';
 import type { CashSession } from '@/lib/queries/cash';
 import { useCustomers, useWarehouses } from '@/lib/queries/reference';
-import { cancelSale, createDraft, createQuote, quotesKey } from '../api';
+import {
+  cancelSale,
+  createDraft,
+  createQuote,
+  quotesKey,
+  type Layaway,
+} from '../api';
 import { cartReducer } from '../cart';
 import type { Quote, Sale } from '../types';
 import { CartPanel } from './cart-panel';
 import { useHeldSales, type HeldSale } from '../held';
 import { CheckoutDialog } from './checkout-dialog';
 import { HeldSales } from './held-sales';
+import { LayawaysDialog } from './layaways-dialog';
 import { QuotesDialog } from './quotes-dialog';
 import { ProductSearch } from './product-search';
 import { ReceiptDialog } from './receipt-view';
@@ -33,6 +40,9 @@ export function PosView({ session }: { session: CashSession }) {
   const [customerId, setCustomerId] = useState('');
   const [draft, setDraft] = useState<Sale | null>(null);
   const [receiptId, setReceiptId] = useState<string | null>(null);
+  const [layaways, setLayaways] = useState(false);
+  /** Separado que se está entregando con esta venta. */
+  const [delivering, setDelivering] = useState<Layaway | null>(null);
 
   const held = useHeldSales(`${organizationId}:${session.branchId}`);
 
@@ -93,6 +103,24 @@ export function PosView({ session }: { session: CashSession }) {
       })),
     });
     setCustomerId(selected.customerId ?? '');
+  }
+
+  function deliver(selected: Layaway) {
+    hold(); // no se pierde la venta que estaba a medias
+    dispatch({
+      type: 'load',
+      lines: selected.lines.map((l) => ({
+        variantId: l.variantId,
+        presentationId: l.presentationId ?? undefined,
+        sku: l.sku,
+        name: l.name,
+        price: l.price,
+        quantity: l.quantity,
+        discountRate: l.discountRate,
+      })),
+    });
+    setCustomerId(selected.customerId);
+    setDelivering(selected);
   }
 
   function cartLines() {
@@ -181,6 +209,9 @@ export function PosView({ session }: { session: CashSession }) {
             >
               Cotizaciones
             </Button>
+            <Button variant="outline" onClick={() => setLayaways(true)}>
+              Separados
+            </Button>
             <Badge tone="success">Caja abierta</Badge>
           </>
         }
@@ -262,7 +293,21 @@ export function PosView({ session }: { session: CashSession }) {
         </section>
       </div>
 
+      <LayawaysDialog
+        open={layaways}
+        onClose={() => setLayaways(false)}
+        cart={cart}
+        customerId={customerId}
+        warehouseId={warehouse.id}
+        cashSessionId={session.id}
+        onDeliver={deliver}
+        onCreated={() => {
+          dispatch({ type: 'clear' });
+          setCustomerId('');
+        }}
+      />
       <CheckoutDialog
+        layaway={delivering}
         draft={draft}
         onClose={() => void discardDraft()}
         onTotalChanged={() => void repriceDraft()}
@@ -271,6 +316,7 @@ export function PosView({ session }: { session: CashSession }) {
           setReceiptId(sale.id);
           dispatch({ type: 'clear' });
           setCustomerId('');
+          setDelivering(null);
         }}
       />
       <QuotesDialog
