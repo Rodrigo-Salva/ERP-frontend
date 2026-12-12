@@ -31,6 +31,7 @@ import {
   saveCustomer,
 } from '../api';
 import { AccountDialog } from './account-dialog';
+import { ProfileDialog } from './profile-dialog';
 
 const LIMIT = 20;
 const schema = z.object({
@@ -53,6 +54,7 @@ type Values = z.input<typeof schema>;
 export function CustomersView() {
   const { organizationId, dateTime, money } = useOrganization();
   const [account, setAccount] = useState<Customer | null>(null);
+  const [profile, setProfile] = useState<Customer | null>(null);
   const [page, setPage] = useState(1);
   const [text, setText] = useState('');
   const [archived, setArchived] = useState(false);
@@ -154,6 +156,13 @@ export function CustomersView() {
                         >
                           Cuenta
                         </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setProfile(c)}
+                        >
+                          Compras
+                        </Button>
                         {!c.archivedAt ? (
                           <Button
                             variant="ghost"
@@ -187,6 +196,7 @@ export function CustomersView() {
         )}
       </QueryState>
       <AccountDialog customer={account} onClose={() => setAccount(null)} />
+      <ProfileDialog customer={profile} onClose={() => setProfile(null)} />
       <CustomerDialog editing={editing} onClose={() => setEditing(null)} />
     </>
   );

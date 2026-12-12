@@ -63,7 +63,9 @@ export const usePaymentMethods = (organizationId: string) =>
         {},
         signal,
       ),
-    select: (page) => page.items,
+    // Los puntos no son un medio de pago común: se usan con el saldo del cliente.
+    select: (page) =>
+      page.items.filter((m) => !['REWARDS', 'DEPOSIT'].includes(m.code)),
     staleTime: STALE,
   });
 

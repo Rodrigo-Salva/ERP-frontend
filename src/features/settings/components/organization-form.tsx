@@ -33,6 +33,7 @@ const schema = z.object({
   taxRate: percentage,
   taxIncluded: z.boolean(),
   discountLimit: percentage,
+  loyaltyRate: percentage,
   allowNegativeStock: z.boolean(),
   receiptPrefix: z
     .string()
@@ -71,6 +72,7 @@ function Form({ initial }: { initial: OrganizationSettings }) {
       taxRate: String(Number(initial.taxRate)),
       taxIncluded: initial.taxIncluded,
       discountLimit: String(Number(initial.discountLimit)),
+      loyaltyRate: String(Number(initial.loyaltyRate ?? 0)),
       allowNegativeStock: initial.allowNegativeStock,
       receiptPrefix: initial.receiptPrefix,
     },
@@ -167,6 +169,17 @@ function Form({ initial }: { initial: OrganizationSettings }) {
               id="o-discount"
               inputMode="decimal"
               {...form.register('discountLimit')}
+            />
+          </FormField>
+          <FormField
+            id="o-loyalty"
+            label="Puntos para clientes (% de lo que compran)"
+            error={errors.loyaltyRate?.message}
+          >
+            <Input
+              id="o-loyalty"
+              inputMode="decimal"
+              {...form.register('loyaltyRate')}
             />
           </FormField>
         </div>
