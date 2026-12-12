@@ -87,7 +87,14 @@ export function clientResponseHeaders(upstream: Headers): Headers {
     const value = upstream.get(name);
     if (value !== null) headers.set(name, value);
   }
-  // Son datos por usuario: ni el navegador ni intermediarios deben guardarlos.
-  headers.set('cache-control', 'no-store');
+  // Son datos por usuario: ni el navegador ni intermediarios deben guardarlos. La única
+  // excepción son las fotos de producto, cuya URL cambia con cada versión.
+  const cacheable =
+    upstream.get('content-type')?.startsWith('image/') &&
+    upstream.get('cache-control')?.startsWith('private, max-age=');
+  headers.set(
+    'cache-control',
+    cacheable ? upstream.get('cache-control')! : 'no-store',
+  );
   return headers;
 }

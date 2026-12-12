@@ -149,4 +149,23 @@ describe('clientIpFromForwarded', () => {
     expect(clientIpFromForwarded('no-es-ip', 1)).toBeUndefined();
     expect(clientIpFromForwarded('203.0.113.9', 3)).toBeUndefined();
   });
+
+  it('deja que el navegador guarde las fotos, y solo ellas', () => {
+    const photo = clientResponseHeaders(
+      new Headers({
+        'content-type': 'image/jpeg',
+        'cache-control': 'private, max-age=86400, immutable',
+      }),
+    );
+    expect(photo.get('cache-control')).toBe(
+      'private, max-age=86400, immutable',
+    );
+    const data = clientResponseHeaders(
+      new Headers({
+        'content-type': 'application/json',
+        'cache-control': 'private, max-age=86400',
+      }),
+    );
+    expect(data.get('cache-control')).toBe('no-store');
+  });
 });

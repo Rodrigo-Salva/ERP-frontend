@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ScanBarcode, Search } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useOrganization } from '@/components/providers/organization-context';
+import { ProductThumb } from '@/components/shared/product-thumb';
 import { Input } from '@/components/ui/forms/input';
 import { useToast } from '@/components/ui/overlays/toast';
 import { formatQuantity } from '@/lib/money';
@@ -114,7 +115,13 @@ export function ProductSearch({ onPick, warehouseId }: ProductSearchProps) {
                   onClick={() => pick(option)}
                   className="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-muted"
                 >
-                  <span>
+                  {option.productId ? (
+                    <ProductThumb
+                      productId={option.productId}
+                      version={option.imageVersion}
+                    />
+                  ) : null}
+                  <span className="mr-auto">
                     <span className="block font-medium">{option.label}</span>
                     <span className="text-xs text-muted-foreground">
                       {option.sku}

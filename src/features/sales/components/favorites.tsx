@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useOrganization } from '@/components/providers/organization-context';
+import { ProductThumb } from '@/components/shared/product-thumb';
 import { fetchFavorites, variantSearchKey } from '../api';
 import { saleOptions, type SaleOption } from '../types';
 
@@ -33,6 +34,13 @@ export function Favorites({
               onClick={() => onPick(option)}
               className="flex h-full w-full flex-col justify-between gap-1 rounded-xl border border-border bg-card p-3 text-left hover:bg-muted"
             >
+              {option.productId && option.imageVersion ? (
+                <ProductThumb
+                  productId={option.productId}
+                  version={option.imageVersion}
+                  className="mb-1 h-16 w-full"
+                />
+              ) : null}
               <span className="text-sm font-medium">{option.label}</span>
               <span className="text-sm tabular-nums text-muted-foreground">
                 {money(option.price)}
