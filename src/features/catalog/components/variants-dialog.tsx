@@ -25,6 +25,7 @@ import {
 } from '../api';
 import type { Product, Variant } from '../types';
 import { PresentationsPanel } from './presentations-panel';
+import { PriceHistoryPanel } from './price-history-panel';
 
 const schema = z.object({
   name: requiredText('el nombre de la variante', 120),
@@ -80,6 +81,7 @@ function Body({ product }: { product: Product }) {
   const { organizationId, money: format, canSeeCosts } = useOrganization();
   const [editing, setEditing] = useState<Variant | 'new' | null>(null);
   const [packing, setPacking] = useState<string | null>(null);
+  const [history, setHistory] = useState<string | null>(null);
   const query = useQuery({
     queryKey: variantsKey(organizationId, product.id),
     queryFn: ({ signal }) => fetchVariants(organizationId, product.id, signal),
@@ -164,12 +166,26 @@ function Body({ product }: { product: Product }) {
                               {variant.favorite ? '★' : '☆'} Favorito
                             </Button>
                           ) : null}
+                          {canSeeCosts ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEditing(null);
+                                setPacking(null);
+                                setHistory(variant.id);
+                              }}
+                            >
+                              Historial
+                            </Button>
+                          ) : null}
                           {!variant.archivedAt ? (
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() => {
                                 setEditing(null);
+                                setHistory(null);
                                 setPacking(variant.id);
                               }}
                             >
@@ -197,7 +213,13 @@ function Body({ product }: { product: Product }) {
         )}
       </QueryState>
 
-      {packing && query.data?.items.some((v) => v.id === packing) ? (
+      {history && query.data?.items.some((v) => v.id === history) ? (
+        <PriceHistoryPanel
+          key={history}
+          variant={query.data.items.find((v) => v.id === history)!}
+          onClose={() => setHistory(null)}
+        />
+      ) : packing && query.data?.items.some((v) => v.id === packing) ? (
         <PresentationsPanel
           key={packing}
           variant={query.data.items.find((v) => v.id === packing)!}

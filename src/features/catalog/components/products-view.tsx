@@ -2,8 +2,9 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Package, Plus, Search, Upload } from 'lucide-react';
+import { Plus, Search, Upload } from 'lucide-react';
 import { useOrganization } from '@/components/providers/organization-context';
+import { ProductThumb } from '@/components/shared/product-thumb';
 import { Badge } from '@/components/ui/data/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/forms/input';
@@ -24,8 +25,10 @@ import {
 } from '../api';
 import type { Product } from '../types';
 import { BulkPriceDialog } from './bulk-price-dialog';
+import { CombosDialog } from './combos-dialog';
 import { ImportDialog } from './import-dialog';
 import { LabelsDialog } from './labels-dialog';
+import { PhotoDialog } from './photo-dialog';
 import { ProductFormDialog } from './product-form-dialog';
 import { VariantsDialog } from './variants-dialog';
 
@@ -35,6 +38,8 @@ export function ProductsView() {
   const { organizationId, money, isManager, canSeeCosts, locale } =
     useOrganization();
   const [page, setPage] = useState(1);
+  const [photo, setPhoto] = useState<Product | null>(null);
+  const [combos, setCombos] = useState(false);
   const [text, setText] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [status, setStatus] = useState('active');
@@ -81,6 +86,9 @@ export function ProductsView() {
               <Button variant="outline" onClick={() => setLabelling(true)}>
                 Etiquetas
               </Button>
+              <Button variant="outline" onClick={() => setCombos(true)}>
+                Combos
+              </Button>
               <Button variant="outline" onClick={() => setRepricing(true)}>
                 Cambiar precios
               </Button>
@@ -97,6 +105,8 @@ export function ProductsView() {
         }
       />
       <BulkPriceDialog open={repricing} onClose={() => setRepricing(false)} />
+      <PhotoDialog product={photo} onClose={() => setPhoto(null)} />
+      <CombosDialog open={combos} onClose={() => setCombos(false)} />
       <ImportDialog open={importing} onClose={() => setImporting(false)} />
       <LabelsDialog open={labelling} onClose={() => setLabelling(false)} />
       <div className="mb-5 grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.7fr)]">
@@ -185,12 +195,10 @@ export function ProductsView() {
                   <TR key={product.id}>
                     <TD>
                       <div className="flex items-center gap-3">
-                        <span
-                          aria-hidden
-                          className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/7 text-primary"
-                        >
-                          <Package className="size-4" />
-                        </span>
+                        <ProductThumb
+                          productId={product.id}
+                          version={product.imageUpdatedAt}
+                        />
                         <span className="font-medium">{product.name}</span>
                       </div>{' '}
                       {product.archivedAt ? <Badge>Archivado</Badge> : null}
@@ -222,6 +230,13 @@ export function ProductsView() {
                                 onClick={() => setForm({ product })}
                               >
                                 Editar
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setPhoto(product)}
+                              >
+                                Foto
                               </Button>
                               <Button
                                 variant="ghost"
