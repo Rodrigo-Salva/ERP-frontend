@@ -34,6 +34,11 @@ const schema = z.object({
   taxIncluded: z.boolean(),
   discountLimit: percentage,
   loyaltyRate: percentage,
+  dailyGoal: z
+    .string()
+    .trim()
+    .regex(/^(\d{1,12}(\.\d{1,4})?)?$/, 'Un número')
+    .refine((v) => v === '' || Number(v) > 0, 'Debe ser mayor que 0'),
   allowNegativeStock: z.boolean(),
   receiptPrefix: z
     .string()
@@ -73,6 +78,7 @@ function Form({ initial }: { initial: OrganizationSettings }) {
       taxIncluded: initial.taxIncluded,
       discountLimit: String(Number(initial.discountLimit)),
       loyaltyRate: String(Number(initial.loyaltyRate ?? 0)),
+      dailyGoal: initial.dailyGoal ? String(Number(initial.dailyGoal)) : '',
       allowNegativeStock: initial.allowNegativeStock,
       receiptPrefix: initial.receiptPrefix,
     },
@@ -84,6 +90,7 @@ function Form({ initial }: { initial: OrganizationSettings }) {
       const v = schema.parse(raw);
       return updateSettings(organizationId, {
         ...v,
+        dailyGoal: v.dailyGoal || null,
         moneyPrecision: Number(v.moneyPrecision),
       });
     },
@@ -180,6 +187,17 @@ function Form({ initial }: { initial: OrganizationSettings }) {
               id="o-loyalty"
               inputMode="decimal"
               {...form.register('loyaltyRate')}
+            />
+          </FormField>
+          <FormField
+            id="o-goal"
+            label="Meta de ventas por día (opcional)"
+            error={errors.dailyGoal?.message}
+          >
+            <Input
+              id="o-goal"
+              inputMode="decimal"
+              {...form.register('dailyGoal')}
             />
           </FormField>
         </div>

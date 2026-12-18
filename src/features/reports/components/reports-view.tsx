@@ -43,6 +43,7 @@ import {
 } from '../api';
 import { DayTab } from './day-tab';
 import { PatternsTab } from './patterns-tab';
+import { ResultsTab } from './results-tab';
 import { ProductsTab } from './products-tab';
 
 const LIMIT = 20;
@@ -747,6 +748,11 @@ export function ReportsView() {
             key: 'products',
             label: 'Productos',
             content: <ProductsTab branchId={filters.branchId} />,
+          },
+          {
+            key: 'results',
+            label: 'Resultados',
+            content: <ResultsTab branchId={filters.branchId} />,
           },
           {
             key: 'patterns',

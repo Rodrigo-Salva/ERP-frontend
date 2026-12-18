@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -141,6 +142,24 @@ export function AdjustDialog({
             {...form.register('unitCost')}
           />
         </FormField>
+      </div>
+      <div
+        className="flex flex-wrap gap-2"
+        aria-label="Motivos frecuentes de merma"
+      >
+        {['Rotura', 'Vencido', 'Robo o pérdida', 'Consumo propio'].map((m) => (
+          <Button
+            key={m}
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              form.setValue('reason', `Merma: ${m}`, { shouldValidate: true })
+            }
+          >
+            {m}
+          </Button>
+        ))}
       </div>
       <FormField id="adj-reason" label="Motivo" error={errors.reason?.message}>
         <Input id="adj-reason" {...form.register('reason')} />
