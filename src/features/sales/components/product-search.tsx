@@ -84,6 +84,7 @@ export function ProductSearch({ onPick, warehouseId }: ProductSearchProps) {
         />
         <Input
           ref={input}
+          data-pos-search
           autoFocus
           value={text}
           onChange={(event) => setText(event.target.value)}

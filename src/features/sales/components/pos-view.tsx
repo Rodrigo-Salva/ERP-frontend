@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useReducer, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { ShoppingBag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/data/badge';
@@ -176,6 +176,22 @@ export function PosView({ session }: { session: CashSession }) {
     if (current) await discard(current.id);
   }
 
+  // Atajos para no soltar el teclado: F2 busca, F4 cobra y F8 deja la venta en espera.
+  const shortcut = (event: KeyboardEvent) => {
+    if (draft || layaways || quotes || receiptId) return;
+    if (event.key === 'F2')
+      document.querySelector<HTMLElement>('[data-pos-search]')?.focus();
+    else if (event.key === 'F4' && cart.length > 0 && !prepare.isPending)
+      prepare.mutate();
+    else if (event.key === 'F8') hold();
+    else return;
+    event.preventDefault();
+  };
+  useEffect(() => {
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  });
+
   if (warehouses.isPending || customers.isPending) return <LoadingBlock />;
   if (warehouses.error)
     return (
@@ -200,7 +216,7 @@ export function PosView({ session }: { session: CashSession }) {
     <>
       <PageHeader
         title="Punto de venta"
-        description={`Almacén: ${warehouse.name}`}
+        description={`Almacén: ${warehouse.name} · F2 buscar · F4 cobrar · F8 en espera`}
         actions={
           <>
             <Button
