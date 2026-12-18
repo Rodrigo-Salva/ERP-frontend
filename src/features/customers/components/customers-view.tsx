@@ -32,6 +32,7 @@ import {
 } from '../api';
 import { AccountDialog } from './account-dialog';
 import { ProfileDialog } from './profile-dialog';
+import { ReceivablesDialog } from './receivables-dialog';
 
 const LIMIT = 20;
 const schema = z.object({
@@ -60,6 +61,7 @@ export function CustomersView() {
   const [archived, setArchived] = useState(false);
   const q = useDebounced(text.trim());
   const [editing, setEditing] = useState<Customer | 'new' | null>(null);
+  const [receivables, setReceivables] = useState(false);
   const params = {
     page,
     limit: LIMIT,
@@ -86,7 +88,12 @@ export function CustomersView() {
         title="Clientes"
         description="Datos mínimos de clientes, con su consentimiento registrado."
         actions={
-          <Button onClick={() => setEditing('new')}>Nuevo cliente</Button>
+          <>
+            <Button variant="outline" onClick={() => setReceivables(true)}>
+              Por cobrar
+            </Button>
+            <Button onClick={() => setEditing('new')}>Nuevo cliente</Button>
+          </>
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -196,6 +203,10 @@ export function CustomersView() {
         )}
       </QueryState>
       <AccountDialog customer={account} onClose={() => setAccount(null)} />
+      <ReceivablesDialog
+        open={receivables}
+        onClose={() => setReceivables(false)}
+      />
       <ProfileDialog customer={profile} onClose={() => setProfile(null)} />
       <CustomerDialog editing={editing} onClose={() => setEditing(null)} />
     </>
