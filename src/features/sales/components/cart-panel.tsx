@@ -6,6 +6,7 @@ import type { Dispatch } from 'react';
 import { useOrganization } from '@/components/providers/organization-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/forms/input';
+import { divideDecimal } from '@/lib/decimal';
 import { formatQuantity } from '@/lib/money';
 import { fetchCombos } from '../api';
 import {
@@ -106,6 +107,26 @@ export function CartPanel({
                     })
                   }
                   className="text-right"
+                />
+                <Input
+                  aria-label={`Vender por importe: ${line.name}`}
+                  placeholder="o por importe"
+                  inputMode="decimal"
+                  title="Escribe cuánto quiere gastar y se calcula la cantidad"
+                  onChange={(e) => {
+                    const quantity = divideDecimal(
+                      e.target.value,
+                      effectivePrice(line),
+                      3,
+                    );
+                    if (quantity)
+                      dispatch({
+                        type: 'quantity',
+                        key: lineKey(line),
+                        quantity,
+                      });
+                  }}
+                  className="mt-1 text-right text-xs"
                 />
               </div>
               <div>

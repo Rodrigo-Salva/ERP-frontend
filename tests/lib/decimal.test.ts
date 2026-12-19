@@ -5,6 +5,7 @@ import {
   isDecimal,
   multiplyDecimal,
   negateDecimal,
+  divideDecimal,
   roundDecimal,
   subtractDecimal,
 } from '@/lib/decimal';
@@ -60,5 +61,17 @@ describe('aritmética decimal exacta', () => {
     for (const bad of ['', 'abc', '1e5', '--5', '1,5', '1.', '.5'])
       expect(isDecimal(bad), bad).toBe(false);
     expect(() => addDecimal('x', '1')).toThrow();
+  });
+});
+
+describe('divideDecimal', () => {
+  it('calcula el peso que corresponde a un importe', () => {
+    expect(divideDecimal('5', '12.5', 3)).toBe('0.400');
+    expect(divideDecimal('10', '3', 3)).toBe('3.333');
+    expect(divideDecimal('2', '3', 3)).toBe('0.667');
+  });
+  it('no divide entre cero ni negativos', () => {
+    expect(divideDecimal('5', '0', 3)).toBe('');
+    expect(divideDecimal('-5', '2', 3)).toBe('');
   });
 });

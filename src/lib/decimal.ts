@@ -78,3 +78,14 @@ export function roundDecimal(text: string, places: number): string {
   const rounded = (abs + drop / 2n) / drop;
   return format({ value: negative ? -rounded : rounded, scale: places });
 }
+
+/** a ÷ b redondeado half-up a `places` decimales; vacío si b no es positivo. */
+export function divideDecimal(a: string, b: string, places: number): string {
+  const x = parse(a);
+  const y = parse(b);
+  if (y.value <= 0n || x.value < 0n) return '';
+  const numerator = x.value * 10n ** BigInt(places + y.scale);
+  const denominator = y.value * 10n ** BigInt(x.scale);
+  const quotient = (numerator * 2n + denominator) / (denominator * 2n);
+  return format({ value: quotient, scale: places });
+}
