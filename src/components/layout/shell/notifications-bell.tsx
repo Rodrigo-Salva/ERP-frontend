@@ -9,7 +9,14 @@ import { Dialog } from '@/components/ui/overlays/dialog';
 import { api } from '@/lib/api/client';
 
 interface Notice {
-  kind: 'LOW_STOCK' | 'EXPIRED' | 'EXPIRING' | 'OVERDUE_DEBT' | 'OPEN_CASH';
+  kind:
+    | 'LOW_STOCK'
+    | 'EXPIRED'
+    | 'EXPIRING'
+    | 'OVERDUE_DEBT'
+    | 'OPEN_CASH'
+    | 'BELOW_COST'
+    | 'COST_RISE';
   severity: 'info' | 'warning' | 'danger';
   count: number;
   path: string;
@@ -23,6 +30,10 @@ const TEXT: Record<Notice['kind'], (n: number) => string> = {
     `${n} ${n === 1 ? 'lote vence' : 'lotes vencen'} en los próximos 7 días`,
   OVERDUE_DEBT: (n) =>
     `${n} ${n === 1 ? 'cliente debe' : 'clientes deben'} desde hace más de 30 días`,
+  BELOW_COST: (n) =>
+    `${n} ${n === 1 ? 'producto se vende' : 'productos se venden'} por debajo de su costo`,
+  COST_RISE: (n) =>
+    `${n} ${n === 1 ? 'producto subió' : 'productos subieron'} más de 10 % de costo en el último mes`,
   OPEN_CASH: (n) =>
     `${n} ${n === 1 ? 'caja quedó abierta' : 'cajas quedaron abiertas'} de días anteriores`,
 };
