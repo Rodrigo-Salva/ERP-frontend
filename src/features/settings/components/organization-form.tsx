@@ -40,6 +40,14 @@ const schema = z.object({
     .regex(/^(\d{1,12}(\.\d{1,4})?)?$/, 'Un número')
     .refine((v) => v === '' || Number(v) > 0, 'Debe ser mayor que 0'),
   allowNegativeStock: z.boolean(),
+  whatsappOrderUpdates: z.boolean(),
+  whatsappDebtReminders: z.boolean(),
+  whatsappReceipts: z.boolean(),
+  whatsappOwnerAlerts: z.boolean(),
+  whatsappOwnerPhone: z
+    .string()
+    .trim()
+    .regex(/^(\+?[\d\s().-]{8,40})?$/, 'Un teléfono válido'),
   receiptPrefix: z
     .string()
     .trim()
@@ -47,6 +55,14 @@ const schema = z.object({
     .regex(
       /^[A-Z0-9][A-Z0-9_-]{0,11}$/,
       'Hasta 12 caracteres: letras, números, guion',
+    ),
+  catalogSlug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(
+      /^([a-z0-9][a-z0-9-]{2,39})?$/,
+      'De 3 a 40 caracteres: letras, números y guion',
     ),
 });
 type Values = z.input<typeof schema>;
@@ -80,7 +96,13 @@ function Form({ initial }: { initial: OrganizationSettings }) {
       loyaltyRate: String(Number(initial.loyaltyRate ?? 0)),
       dailyGoal: initial.dailyGoal ? String(Number(initial.dailyGoal)) : '',
       allowNegativeStock: initial.allowNegativeStock,
+      whatsappOrderUpdates: initial.whatsappOrderUpdates,
+      whatsappDebtReminders: initial.whatsappDebtReminders,
+      whatsappReceipts: initial.whatsappReceipts,
+      whatsappOwnerAlerts: initial.whatsappOwnerAlerts,
+      whatsappOwnerPhone: initial.whatsappOwnerPhone ?? '',
       receiptPrefix: initial.receiptPrefix,
+      catalogSlug: initial.catalogSlug ?? '',
     },
   });
   const errors = form.formState.errors;
@@ -91,6 +113,8 @@ function Form({ initial }: { initial: OrganizationSettings }) {
       return updateSettings(organizationId, {
         ...v,
         dailyGoal: v.dailyGoal || null,
+        catalogSlug: v.catalogSlug || null,
+        whatsappOwnerPhone: v.whatsappOwnerPhone || null,
         moneyPrecision: Number(v.moneyPrecision),
       });
     },
@@ -225,6 +249,75 @@ function Form({ initial }: { initial: OrganizationSettings }) {
           Permitir stock negativo (además exige el permiso individual del
           usuario)
         </label>
+      </Card>
+
+      <Card className="space-y-2">
+        <h2 className="text-base font-semibold">Avisos por WhatsApp</h2>
+        <p className="text-sm text-muted-foreground">
+          Se envían solo a clientes que aceptaron recibirlos. Los mensajes salen
+          del número de WhatsApp vinculado en la pestaña WhatsApp.
+        </p>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" {...form.register('whatsappOrderUpdates')} />
+          Avisar cuando un pedido a domicilio va en camino
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" {...form.register('whatsappDebtReminders')} />
+          Permitir recordatorios de deuda
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" {...form.register('whatsappReceipts')} />
+          Enviar la boleta por WhatsApp después de cada venta
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" {...form.register('whatsappOwnerAlerts')} />
+          Avisarme a mí si una caja cierra con diferencia o baja el stock
+        </label>
+        <FormField
+          id="o-owner-phone"
+          label="Mi WhatsApp para esos avisos"
+          error={errors.whatsappOwnerPhone?.message}
+        >
+          <Input
+            id="o-owner-phone"
+            className="max-w-xs"
+            inputMode="tel"
+            placeholder="999 111 222"
+            {...form.register('whatsappOwnerPhone')}
+          />
+        </FormField>
+      </Card>
+
+      <Card className="space-y-3">
+        <h2 className="text-base font-semibold">Catálogo público</h2>
+        <p className="text-sm text-muted-foreground">
+          Una página que cualquiera puede abrir con el enlace, sin iniciar
+          sesión. Muestra nombre, descripción, categoría, precio e imagen de los
+          productos; nunca costos, códigos ni cantidades. Déjalo vacío para
+          mantenerlo apagado.
+        </p>
+        <FormField
+          id="o-catalog"
+          label="Dirección del catálogo"
+          error={errors.catalogSlug?.message}
+        >
+          <Input
+            id="o-catalog"
+            className="max-w-xs lowercase"
+            placeholder="mi-tienda"
+            {...form.register('catalogSlug')}
+          />
+        </FormField>
+        {initial.catalogSlug ? (
+          <a
+            href={`/catalogo/${initial.catalogSlug}`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-sm underline"
+          >
+            Ver mi catálogo
+          </a>
+        ) : null}
       </Card>
 
       <div className="flex justify-end">

@@ -341,6 +341,7 @@ const methodSchema = z.object({
   name: requiredText('el nombre', 80),
   code,
   isCash: z.boolean(),
+  requiresReference: z.boolean(),
 });
 type MethodValues = z.input<typeof methodSchema>;
 
@@ -355,7 +356,12 @@ export function PaymentMethodsPanel() {
   const method = editing && editing !== 'new' ? editing : null;
   const form = useForm<MethodValues>({
     resolver: zodResolver(methodSchema),
-    defaultValues: { name: '', code: '', isCash: false },
+    defaultValues: {
+      name: '',
+      code: '',
+      isCash: false,
+      requiresReference: false,
+    },
   });
   const errors = form.formState.errors;
   useEffect(() => {
@@ -364,6 +370,7 @@ export function PaymentMethodsPanel() {
       name: method?.name ?? '',
       code: method?.code ?? '',
       isCash: method?.isCash ?? false,
+      requiresReference: method?.requiresReference ?? false,
     });
   }, [editing, method, form]);
   const invalidate = [
@@ -466,6 +473,10 @@ export function PaymentMethodsPanel() {
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" {...form.register('isCash')} /> Es efectivo
           (entra y sale de la caja física)
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" {...form.register('requiresReference')} />{' '}
+          Pedir el número de operación al cobrar (Yape, Plin, transferencia)
         </label>
       </FormDialog>
     </div>

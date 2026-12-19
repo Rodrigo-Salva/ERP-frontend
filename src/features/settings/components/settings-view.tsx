@@ -4,6 +4,7 @@ import { ThemeToggle } from '@/components/layout/shell/theme-toggle';
 import { PageHeader } from '@/components/ui/page-header';
 import { Tabs } from '@/components/ui/data/tabs';
 import { BackupsPanel } from './backups-panel';
+import { CouponsPanel } from './coupons-panel';
 import { OrganizationForm } from './organization-form';
 import {
   BranchesPanel,
@@ -11,7 +12,9 @@ import {
   PaymentMethodsPanel,
   WarehousesPanel,
 } from './structure-panels';
+import { SecurityPanel } from './security-panel';
 import { TeamPanel } from './team-panel';
+import { WhatsappPanel } from './whatsapp-panel';
 
 export function SettingsView() {
   return (
@@ -44,6 +47,9 @@ export function SettingsView() {
             content: <ExpenseCategoriesPanel />,
           },
           { key: 'team', label: 'Equipo', content: <TeamPanel /> },
+          { key: 'coupons', label: 'Cupones', content: <CouponsPanel /> },
+          { key: 'security', label: 'Seguridad', content: <SecurityPanel /> },
+          { key: 'whatsapp', label: 'WhatsApp', content: <WhatsappPanel /> },
           { key: 'backups', label: 'Respaldos', content: <BackupsPanel /> },
           {
             key: 'appearance',

@@ -120,3 +120,88 @@ export const createBackup = (o: string) =>
   api.post<{ items: BackupFile[] }>(`${base(o)}/backups`, { body: {} });
 export const backupUrl = (o: string, name: string) =>
   `/api/bff${base(o)}/backups/file/${encodeURIComponent(name)}`;
+
+export interface WhatsappStatus {
+  configured: boolean;
+  connected: boolean;
+  state: 'stopped' | 'connecting' | 'qr' | 'connected' | 'unreachable';
+  usage: { sentToday: number; dailyLimit: number } | null;
+  orderUpdates: boolean;
+  debtReminders: boolean;
+  receipts: boolean;
+  ownerAlerts: boolean;
+}
+export interface WhatsappNotification {
+  id: string;
+  kind:
+    | 'ORDER_DISPATCH'
+    | 'DEBT_REMINDER'
+    | 'SALE_RECEIPT'
+    | 'OWNER_ALERT'
+    | 'ORDER_STATUS'
+    | 'INSTALLMENT'
+    | 'BIRTHDAY'
+    | 'SUPPLIER_ORDER'
+    | 'AUTO_REPLY';
+  status: 'SENT' | 'FAILED';
+  error: string | null;
+  customerName: string;
+  createdAt: string;
+}
+
+export const fetchWhatsappStatus = (o: string, signal?: AbortSignal) =>
+  api.get<WhatsappStatus>(`${base(o)}/whatsapp/status`, { signal });
+export const fetchWhatsappNotifications = (o: string, signal?: AbortSignal) =>
+  api.get<{ items: WhatsappNotification[] }>(
+    `${base(o)}/whatsapp/notifications`,
+    { signal },
+  );
+export const sendDebtReminders = (o: string) =>
+  api.post<{ sent: number; failed: number; pending: boolean }>(
+    `${base(o)}/whatsapp/debt-reminders`,
+    { body: {} },
+  );
+
+export interface TwoFactorStatus {
+  available: boolean;
+  enabled: boolean;
+  recoveryCodesLeft: number;
+}
+export const fetchTwoFactor = (signal?: AbortSignal) =>
+  api.get<TwoFactorStatus>('/me/two-factor', { signal });
+export const setupTwoFactor = () =>
+  api.post<{ secret: string; otpauthUrl: string }>('/me/two-factor/setup', {
+    body: {},
+  });
+export const enableTwoFactor = (code: string) =>
+  api.post<{ recoveryCodes: string[] }>('/me/two-factor/enable', {
+    body: { code },
+  });
+export const disableTwoFactor = (password: string, code: string) =>
+  api.post<void>('/me/two-factor/disable', { body: { password, code } });
+
+export interface Coupon {
+  id: string;
+  code: string;
+  percent: string;
+  validFrom: string | null;
+  validUntil: string | null;
+  maxUses: number | null;
+  uses: number;
+  archivedAt: string | null;
+}
+export const fetchCoupons = (o: string, signal?: AbortSignal) =>
+  api.get<{ items: Coupon[] }>(`${base(o)}/coupons`, { signal });
+export const createCoupon = (o: string, body: Record<string, unknown>) =>
+  api.post<Coupon>(`${base(o)}/coupons`, { body });
+export const archiveCoupon = (o: string, id: string, archived: boolean) =>
+  api.patch<Coupon>(`${base(o)}/coupons/${id}`, { body: { archived } });
+export const sendBirthdays = (o: string) =>
+  api.post<{ sent: number; failed: number }>(`${base(o)}/whatsapp/birthdays`, {
+    body: {},
+  });
+export const sendInstallmentReminders = (o: string) =>
+  api.post<{ sent: number; failed: number }>(
+    `${base(o)}/whatsapp/installment-reminders`,
+    { body: {} },
+  );

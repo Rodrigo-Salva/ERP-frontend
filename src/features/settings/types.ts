@@ -14,6 +14,13 @@ export interface OrganizationSettings {
   dailyGoal: Decimal | null;
   allowNegativeStock: boolean;
   receiptPrefix: string;
+  /** Dirección del catálogo público; vacío = catálogo apagado. */
+  catalogSlug: string | null;
+  whatsappOrderUpdates: boolean;
+  whatsappDebtReminders: boolean;
+  whatsappReceipts: boolean;
+  whatsappOwnerAlerts: boolean;
+  whatsappOwnerPhone: string | null;
 }
 
 export interface Member {
