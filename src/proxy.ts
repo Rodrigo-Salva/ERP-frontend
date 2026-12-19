@@ -25,5 +25,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Excluye la API (tiene su propia autenticación), los recursos de Next, el ícono y los archivos estáticos.
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|icon.svg).*)'],
+  matcher: [
+    '/((?!api|_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest).*)',
+  ],
 };
