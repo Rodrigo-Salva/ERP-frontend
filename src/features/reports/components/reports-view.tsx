@@ -45,6 +45,7 @@ import { DayTab } from './day-tab';
 import { PatternsTab } from './patterns-tab';
 import { ResultsTab } from './results-tab';
 import { ProductsTab } from './products-tab';
+import { ProfitabilityTab } from './profitability-tab';
 
 const LIMIT = 20;
 
@@ -748,6 +749,11 @@ export function ReportsView() {
             key: 'products',
             label: 'Productos',
             content: <ProductsTab branchId={filters.branchId} />,
+          },
+          {
+            key: 'profitability',
+            label: 'Rentabilidad',
+            content: <ProfitabilityTab branchId={filters.branchId} />,
           },
           {
             key: 'results',

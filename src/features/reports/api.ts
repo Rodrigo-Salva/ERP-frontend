@@ -170,3 +170,64 @@ export const fetchProductInsights = (
     query: { days: query.days, branchId: query.branchId || undefined },
     signal,
   });
+
+export interface Profitability {
+  days: number;
+  customers: Array<{
+    customerId: string | null;
+    name: string;
+    sales: number;
+    revenue: Decimal;
+    profit: Decimal;
+    margin: Decimal;
+  }>;
+  categories: Array<{
+    category: string;
+    sales: number;
+    revenue: Decimal;
+    profit: Decimal;
+    margin: Decimal;
+  }>;
+}
+export const fetchProfitability = (
+  o: string,
+  query: { days: string; branchId?: string },
+  signal?: AbortSignal,
+) =>
+  api.get<Profitability>(`/organizations/${o}/profitability`, {
+    query: { days: query.days, branchId: query.branchId || undefined },
+    signal,
+  });
+
+export interface CashProjection {
+  inOpenDrawers: Decimal;
+  receivables: Decimal;
+  fixedExpensesPending: Decimal;
+  fixedExpensesMonthly: Decimal;
+  dailySalesAverage: Decimal;
+  expectedSales30d: Decimal;
+  expectedAfterFixedExpenses: Decimal;
+}
+export const fetchCashProjection = (
+  o: string,
+  branchId?: string,
+  signal?: AbortSignal,
+) =>
+  api.get<CashProjection>(`/organizations/${o}/cash-projection`, {
+    query: { branchId: branchId || undefined },
+    signal,
+  });
+
+/** Descarga (Excel o CSV) de rentabilidad o de la proyección de caja, vía BFF. */
+export function insightExportUrl(
+  o: string,
+  report: 'profitability' | 'cash-projection',
+  format: 'csv' | 'xlsx',
+  query: { days?: string; branchId?: string },
+): string {
+  const params = new URLSearchParams();
+  if (query.days && report === 'profitability') params.set('days', query.days);
+  if (query.branchId) params.set('branchId', query.branchId);
+  const text = params.toString();
+  return `/api/bff/organizations/${o}/${report}/${format}${text ? `?${text}` : ''}`;
+}
