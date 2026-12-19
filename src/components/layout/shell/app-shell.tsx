@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/overlays/dialog';
 import { Logo } from '@/components/shared/logo';
 import { NavLink } from './nav-link';
+import { NotificationsBell } from './notifications-bell';
 import { ThemeToggle } from './theme-toggle';
 
 interface AppShellProps {
@@ -153,7 +154,10 @@ export function AppShell({
               {current?.label ?? 'Mi negocio'}
             </span>
           </div>
-          <ThemeToggle compact />
+          <div className="flex items-center gap-2">
+            <NotificationsBell organizationId={organizationId} />
+            <ThemeToggle compact />
+          </div>
         </header>
         <main
           id="main-content"
