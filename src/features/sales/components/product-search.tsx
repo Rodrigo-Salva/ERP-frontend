@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/forms/input';
 import { useToast } from '@/components/ui/overlays/toast';
 import { formatQuantity } from '@/lib/money';
 import { searchVariants, variantSearchKey } from '../api';
+import { withLocalFallback } from '../offline-catalog';
 import { useVariantSearch } from '../hooks';
 import { saleOptions, type SaleOption } from '../types';
 import { CameraScanner } from './camera-scanner';
@@ -45,8 +46,11 @@ export function ProductSearch({ onPick, warehouseId }: ProductSearchProps) {
     const page = await queryClient.fetchQuery({
       queryKey: [...variantSearchKey(organizationId), q, warehouseId],
       queryFn: ({ signal }) =>
-        searchVariants(organizationId, q, warehouseId, signal),
+        withLocalFallback(organizationId, warehouseId, q, () =>
+          searchVariants(organizationId, q, warehouseId, signal),
+        ),
       staleTime: 15_000,
+      networkMode: 'always',
     });
     const options = page.items.flatMap(saleOptions);
     // El código identifica una opción; el SKU, siempre la unidad.

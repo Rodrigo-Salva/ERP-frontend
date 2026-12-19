@@ -28,6 +28,7 @@ import type { Sale } from '../types';
 interface PaymentRow {
   methodId: string;
   amount: string;
+  reference?: string;
 }
 
 interface CheckoutDialogProps {
@@ -153,6 +154,10 @@ function CheckoutBody({
   const onCredit = credit && compareDecimal(diff, '0') < 0;
   const enough = onCredit || compareDecimal(diff, '0') >= 0;
   const methodOf = (id: string) => active.find((m) => m.id === id);
+  // Un método con número de operación obligatorio no se puede cobrar sin escribirlo.
+  const referenceMissing = paying.some(
+    (r) => methodOf(r.methodId)?.requiresReference && !r.reference?.trim(),
+  );
   const cashTendered = effective
     .filter((r) => methodOf(r.methodId)?.isCash && isDecimal(r.amount))
     .reduce((sum, r) => addDecimal(sum, r.amount), '0');
@@ -171,6 +176,7 @@ function CheckoutBody({
       const payments = paying.map((r) => ({
         methodId: r.methodId,
         amount: r.amount,
+        ...(r.reference?.trim() ? { reference: r.reference.trim() } : {}),
       }));
       return confirmSale(
         organizationId,
@@ -249,6 +255,15 @@ function CheckoutBody({
                   </option>
                 ))}
             </Select>
+            {methodOf(row.methodId)?.requiresReference ? (
+              <Input
+                aria-label="Número de operación"
+                placeholder="N.º de operación"
+                value={row.reference ?? ''}
+                onChange={(e) => update(index, { reference: e.target.value })}
+                className="w-40"
+              />
+            ) : null}
             <Input
               aria-label="Importe"
               inputMode="decimal"
@@ -354,7 +369,8 @@ function CheckoutBody({
             !valid ||
             !enough ||
             !changeOk ||
-            pointsInvalid
+            pointsInvalid ||
+            referenceMissing
           }
         >
           {mutation.isPending ? 'Confirmando…' : 'Confirmar venta'}

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ListParams } from '@/lib/api/types';
 import { useDebounced } from '@/lib/hooks/use-debounced';
+import { withLocalFallback } from './offline-catalog';
 import {
   fetchReceipt,
   fetchSales,
@@ -18,7 +19,11 @@ export function useVariantSearch(
   return useQuery({
     queryKey: [...variantSearchKey(organizationId), q, warehouseId],
     queryFn: ({ signal }) =>
-      searchVariants(organizationId, q, warehouseId, signal),
+      withLocalFallback(organizationId, warehouseId, q, () =>
+        searchVariants(organizationId, q, warehouseId, signal),
+      ),
+    // Sin conexión la búsqueda usa la copia local: no debe quedar en pausa.
+    networkMode: 'always',
     enabled: q.length > 0,
     select: (page) => page.items,
     staleTime: 15_000,

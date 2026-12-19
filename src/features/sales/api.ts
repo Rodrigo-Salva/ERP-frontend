@@ -37,6 +37,7 @@ export interface DraftBody {
   warehouseId: string;
   cashSessionId: string;
   customerId?: string;
+  couponCode?: string;
   lines: Array<{
     variantId: string;
     presentationId?: string;
@@ -64,7 +65,7 @@ export const fetchQuotes = (o: string, signal?: AbortSignal) =>
 export const confirmSale = (
   o: string,
   id: string,
-  payments: Array<{ methodId: string; amount: Decimal }>,
+  payments: Array<{ methodId: string; amount: Decimal; reference?: string }>,
   expectedTotal: Decimal,
   idempotencyKey = newIdempotencyKey(),
   credit = false,
@@ -200,3 +201,26 @@ export const cancelLayaway = (
 
 export const dispatchLayaway = (o: string, id: string) =>
   api.post<unknown>(`${base(o)}/layaways/${id}/dispatch`, { body: {} });
+
+export interface CatalogOrder {
+  id: string;
+  customerName: string;
+  phone: string;
+  note: string | null;
+  total: Decimal;
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+  createdAt: string;
+  lines: Array<{ name: string; quantity: number; price: Decimal }>;
+}
+export const catalogOrdersKey = (o: string) =>
+  ['organizations', o, 'catalog-orders'] as const;
+export const fetchCatalogOrders = (o: string, signal?: AbortSignal) =>
+  api.get<{ items: CatalogOrder[] }>(`${base(o)}/catalog-orders`, { signal });
+export const decideCatalogOrder = (
+  o: string,
+  id: string,
+  action: 'accept' | 'reject',
+) =>
+  api.post<CatalogOrder>(`${base(o)}/catalog-orders/${id}/${action}`, {
+    body: {},
+  });

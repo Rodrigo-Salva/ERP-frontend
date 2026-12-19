@@ -69,6 +69,8 @@ export interface PaymentMethod {
   code: string;
   name: string;
   isCash: boolean;
+  /** Pide el número de operación al cobrar (Yape, Plin…). */
+  requiresReference?: boolean;
   archivedAt: string | null;
 }
 
@@ -110,6 +112,10 @@ export interface Customer {
   discountRate?: string;
   wholesale?: boolean;
   groupId?: string | null;
+  /** Aceptó recibir avisos por WhatsApp. */
+  whatsappOptIn?: boolean;
+  /** Fecha de nacimiento (AAAA-MM-DD). */
+  birthday?: string | null;
   /** Deuda al fiado. */
   balance?: string;
 }

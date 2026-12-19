@@ -6,12 +6,17 @@ import { ShoppingBag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/data/badge';
 import { useOrganization } from '@/components/providers/organization-context';
+import { Input } from '@/components/ui/forms/input';
 import { Select } from '@/components/ui/forms/select';
 import { useToast } from '@/components/ui/overlays/toast';
 import { ErrorBlock, LoadingBlock } from '@/components/ui/data/query-state';
 import { PageHeader } from '@/components/ui/page-header';
 import type { CashSession } from '@/lib/queries/cash';
-import { useCustomers, useWarehouses } from '@/lib/queries/reference';
+import {
+  useCustomers,
+  usePaymentMethods,
+  useWarehouses,
+} from '@/lib/queries/reference';
 import {
   cancelSale,
   createDraft,
@@ -20,12 +25,18 @@ import {
   type Layaway,
 } from '../api';
 import { cartReducer } from '../cart';
+import { isConnectionError } from '../offline';
+import { estimateTotal, readCatalog, refreshCatalog } from '../offline-catalog';
+import { useOfflineSales } from '../offline-hooks';
 import type { Quote, Sale } from '../types';
 import { CartPanel } from './cart-panel';
 import { useHeldSales, type HeldSale } from '../held';
 import { CheckoutDialog } from './checkout-dialog';
 import { HeldSales } from './held-sales';
+import { CatalogOrdersDialog } from './catalog-orders-dialog';
 import { LayawaysDialog } from './layaways-dialog';
+import { OfflineCheckoutDialog } from './offline-checkout-dialog';
+import { PendingSalesDialog } from './pending-sales-dialog';
 import { QuotesDialog } from './quotes-dialog';
 import { ProductSearch } from './product-search';
 import { ReceiptDialog } from './receipt-view';
@@ -38,9 +49,11 @@ export function PosView({ session }: { session: CashSession }) {
   const customers = useCustomers(organizationId);
   const [cart, dispatch] = useReducer(cartReducer, []);
   const [customerId, setCustomerId] = useState('');
+  const [coupon, setCoupon] = useState('');
   const [draft, setDraft] = useState<Sale | null>(null);
   const [receiptId, setReceiptId] = useState<string | null>(null);
   const [layaways, setLayaways] = useState(false);
+  const [webOrders, setWebOrders] = useState(false);
   /** Separado que se está entregando con esta venta. */
   const [delivering, setDelivering] = useState<Layaway | null>(null);
 
@@ -52,6 +65,7 @@ export function PosView({ session }: { session: CashSession }) {
     held.add({ lines: cart, customerId, customerName: customer?.name });
     dispatch({ type: 'clear' });
     setCustomerId('');
+    setCoupon('');
   }
 
   // Si hay una venta a medias, se guarda antes para no perderla.
@@ -142,11 +156,55 @@ export function PosView({ session }: { session: CashSession }) {
         warehouseId: warehouse!.id,
         cashSessionId: session.id,
         customerId: customerId || undefined,
+        couponCode: coupon.trim() || undefined,
         lines: cartLines(),
       }),
     onSuccess: setDraft,
-    onError: (error) => toast.error(error.message),
+    onError: (error) => {
+      if (isConnectionError(error)) {
+        toast.error(
+          'Sin conexión con el servidor: puedes cobrar y se enviará después.',
+        );
+        setOfflineCheckout(true);
+      } else toast.error(error.message);
+    },
   });
+
+  // Ventas sin conexión: el catálogo y los métodos de pago quedan guardados mientras hay Internet.
+  usePaymentMethods(organizationId);
+  const offline = useOfflineSales(organizationId);
+  const [offlineCheckout, setOfflineCheckout] = useState(false);
+  const [pendingOpen, setPendingOpen] = useState(false);
+  const warehouseId = warehouse?.id;
+  useEffect(() => {
+    if (!offline.online || !warehouseId) return;
+    void refreshCatalog(organizationId, warehouseId).catch(() => undefined);
+  }, [offline.online, organizationId, warehouseId]);
+
+  function checkout() {
+    if (!offline.online) setOfflineCheckout(true);
+    else prepare.mutate();
+  }
+
+  function saveOffline(payment: { methodId: string; reference?: string }) {
+    const tax = warehouse ? readCatalog(organizationId, warehouse.id) : null;
+    offline.enqueue({
+      draft: {
+        warehouseId: warehouse!.id,
+        cashSessionId: session.id,
+        customerId: customerId || undefined,
+        couponCode: coupon.trim() || undefined,
+        lines: cartLines(),
+      },
+      payment,
+      estimatedTotal: tax ? estimateTotal(cart, tax) : '0',
+    });
+    setOfflineCheckout(false);
+    dispatch({ type: 'clear' });
+    setCustomerId('');
+    setCoupon('');
+    toast.success('Venta guardada: se enviará sola cuando haya conexión');
+  }
 
   async function discard(saleId: string) {
     try {
@@ -178,11 +236,11 @@ export function PosView({ session }: { session: CashSession }) {
 
   // Atajos para no soltar el teclado: F2 busca, F4 cobra y F8 deja la venta en espera.
   const shortcut = (event: KeyboardEvent) => {
-    if (draft || layaways || quotes || receiptId) return;
+    if (draft || layaways || webOrders || quotes || receiptId) return;
     if (event.key === 'F2')
       document.querySelector<HTMLElement>('[data-pos-search]')?.focus();
     else if (event.key === 'F4' && cart.length > 0 && !prepare.isPending)
-      prepare.mutate();
+      checkout();
     else if (event.key === 'F8') hold();
     else return;
     event.preventDefault();
@@ -228,7 +286,19 @@ export function PosView({ session }: { session: CashSession }) {
             <Button variant="outline" onClick={() => setLayaways(true)}>
               Separados y pedidos
             </Button>
-            <Badge tone="success">Caja abierta</Badge>
+            <Button variant="outline" onClick={() => setWebOrders(true)}>
+              Pedidos del catálogo
+            </Button>
+            {offline.sales.length > 0 ? (
+              <Button variant="outline" onClick={() => setPendingOpen(true)}>
+                Ventas sin enviar ({offline.sales.length})
+              </Button>
+            ) : null}
+            {offline.online ? (
+              <Badge tone="success">Caja abierta</Badge>
+            ) : (
+              <Badge tone="warning">Sin conexión</Badge>
+            )}
           </>
         }
       />
@@ -292,11 +362,25 @@ export function PosView({ session }: { session: CashSession }) {
               {cart.length} {cart.length === 1 ? 'artículo' : 'artículos'}
             </Badge>
           </div>
+          <div className="mb-3 flex items-center gap-2">
+            <Input
+              aria-label="Cupón de descuento"
+              placeholder="Cupón de descuento"
+              className="max-w-48 uppercase"
+              value={coupon}
+              onChange={(e) => setCoupon(e.target.value)}
+            />
+            {coupon.trim() ? (
+              <span className="text-xs text-muted-foreground">
+                Se aplica al cobrar
+              </span>
+            ) : null}
+          </div>
           <CartPanel
             cart={cart}
             dispatch={dispatch}
             busy={prepare.isPending}
-            onCheckout={() => prepare.mutate()}
+            onCheckout={checkout}
             onHold={hold}
             onQuote={() => quote.mutate()}
           />
@@ -309,6 +393,10 @@ export function PosView({ session }: { session: CashSession }) {
         </section>
       </div>
 
+      <CatalogOrdersDialog
+        open={webOrders}
+        onClose={() => setWebOrders(false)}
+      />
       <LayawaysDialog
         open={layaways}
         onClose={() => setLayaways(false)}
@@ -320,6 +408,7 @@ export function PosView({ session }: { session: CashSession }) {
         onCreated={() => {
           dispatch({ type: 'clear' });
           setCustomerId('');
+          setCoupon('');
         }}
       />
       <CheckoutDialog
@@ -332,8 +421,28 @@ export function PosView({ session }: { session: CashSession }) {
           setReceiptId(sale.id);
           dispatch({ type: 'clear' });
           setCustomerId('');
+          setCoupon('');
           setDelivering(null);
         }}
+      />
+      <OfflineCheckoutDialog
+        open={offlineCheckout}
+        total={
+          warehouse && readCatalog(organizationId, warehouse.id)
+            ? estimateTotal(cart, readCatalog(organizationId, warehouse.id)!)
+            : null
+        }
+        onClose={() => setOfflineCheckout(false)}
+        onSave={saveOffline}
+      />
+      <PendingSalesDialog
+        open={pendingOpen}
+        sales={offline.sales}
+        online={offline.online}
+        syncing={offline.syncing}
+        onSync={() => void offline.sync()}
+        onDiscard={offline.discard}
+        onClose={() => setPendingOpen(false)}
       />
       <QuotesDialog
         open={quotes !== null}
