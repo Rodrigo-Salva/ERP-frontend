@@ -26,6 +26,7 @@ export function resolveBackendPath(segments: string[]): string | null {
   const [root, organizationId] = segments;
   const allowed =
     (root === 'me' && segments.length === 1) ||
+    (root === 'me' && segments[1] === 'two-factor' && segments.length <= 3) ||
     (root === 'organizations' &&
       organizationId !== undefined &&
       UUID.test(organizationId));

@@ -3,7 +3,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { ApiError } from '@/lib/api/errors';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/forms/form-field';
 import { Input } from '@/components/ui/forms/input';
@@ -18,8 +20,13 @@ export function LoginForm() {
     formState: { errors },
   } = useForm<LoginInput>({ resolver: zodResolver(loginSchema) });
 
+  const [needsCode, setNeedsCode] = useState(false);
   const mutation = useMutation({
     mutationFn: (values: LoginInput) => login(loginSchema.parse(values)),
+    onError: (error) => {
+      if (error instanceof ApiError && error.code?.startsWith('TWO_FACTOR'))
+        setNeedsCode(true);
+    },
     onSuccess: () => {
       // La cookie ya está puesta: se navega a la raíz, que elige la organización.
       router.replace('/');
@@ -57,6 +64,17 @@ export function LoginForm() {
           {...register('password')}
         />
       </FormField>
+      {needsCode ? (
+        <FormField id="code" label="Código de verificación">
+          <Input
+            id="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            {...register('code')}
+          />
+        </FormField>
+      ) : null}
       {mutation.error ? (
         <p role="alert" className="text-sm text-danger">
           {mutation.error.message}

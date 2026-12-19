@@ -18,6 +18,8 @@ const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'El enlace no es válido')
 export const loginSchema = z.object({
   email,
   password: z.string().min(1, 'Ingresa tu contraseña').max(128),
+  /** Código de la app de autenticación; solo si la cuenta usa dos pasos. */
+  code: z.string().trim().max(20).optional(),
 });
 
 export const registerSchema = z.object({

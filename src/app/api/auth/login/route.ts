@@ -5,9 +5,9 @@ import { isTrustedRequest } from '@/server/bff-policy';
 import { serverEnv } from '@/server/env';
 import { setSessionToken } from '@/server/session';
 
-function fail(status: number, message: string): NextResponse {
+function fail(status: number, message: string, code?: string): NextResponse {
   return NextResponse.json(
-    { statusCode: status, message },
+    { statusCode: status, message, ...(code ? { code } : {}) },
     { status, headers: { 'cache-control': 'no-store' } },
   );
 }
@@ -38,6 +38,23 @@ export async function POST(request: NextRequest) {
 
   // El backend responde 400 si la clave no cumple el formato y 401 si es incorrecta;
   // para el usuario ambos casos son lo mismo y no revelan nada sobre la cuenta.
+  if (upstream.status === 401) {
+    // Solo llega aquí con la contraseña correcta: el backend pide o rechaza el segundo paso.
+    const body = (await upstream
+      .clone()
+      .json()
+      .catch(() => null)) as {
+      code?: unknown;
+    } | null;
+    if (body?.code === 'TWO_FACTOR_REQUIRED')
+      return fail(
+        401,
+        'Escribe el código de tu app de autenticación.',
+        body.code,
+      );
+    if (body?.code === 'TWO_FACTOR_INVALID')
+      return fail(401, 'Código de verificación incorrecto.', body.code);
+  }
   if (upstream.status === 400 || upstream.status === 401)
     return fail(401, 'Correo o contraseña incorrectos.');
   if (upstream.status === 429)
