@@ -10,6 +10,7 @@ const PUBLIC_PATHS = [
   '/forgot-password',
   '/reset-password',
   '/accept-invitation',
+  '/catalogo',
 ];
 
 export function proxy(request: NextRequest) {
