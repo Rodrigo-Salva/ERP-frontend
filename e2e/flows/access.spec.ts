@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitStoreRegistration } from '../support/register';
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -7,7 +8,7 @@ import { resolve } from 'node:path';
  * contraseña y límites de un cajero. El backend aislado escribe el correo local en
  * backend/.local-mail; la prueba lee ese buzón como lo haría un usuario con su bandeja.
  */
-const mailbox = resolve(__dirname, '../../backend/.local-mail');
+const mailbox = resolve(__dirname, '../../../backend/.local-mail');
 const unique = Date.now().toString(36);
 const ownerEmail = `owner-${unique}@example.test`;
 const cashierEmail = `cajero-${unique}@example.test`;
@@ -58,8 +59,7 @@ test('invitación, permisos de cajero y recuperación de contraseña', async ({
   await page.getByLabel('Moneda').fill('PEN');
   await page.getByLabel('Idioma / región').fill('es-PE');
   await page.getByLabel('Zona horaria').fill('America/Lima');
-  await page.getByRole('button', { name: 'Crear tienda' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await submitStoreRegistration(page);
   const organizationId = page.url().match(/\/([0-9a-f-]{36})\/dashboard/)![1]!;
 
   // Lo ve todo: configuración y auditoría incluidas.

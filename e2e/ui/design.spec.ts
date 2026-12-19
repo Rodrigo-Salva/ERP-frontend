@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitStoreRegistration } from '../support/register';
 
 async function noHorizontalOverflow(page: Page) {
   expect(
@@ -31,8 +32,7 @@ test('diseño adaptable, navegación móvil y estados vacíos', async ({
   await page.getByLabel('Moneda').fill('PEN');
   await page.getByLabel('Idioma / región').fill('es-PE');
   await page.getByLabel('Zona horaria').fill('America/Lima');
-  await page.getByRole('button', { name: 'Crear tienda' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await submitStoreRegistration(page);
   await expect(page.getByText('Tu próxima venta empieza aquí')).toBeVisible();
   await noHorizontalOverflow(page);
   await page.screenshot({

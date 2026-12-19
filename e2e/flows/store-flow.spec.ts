@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitStoreRegistration } from '../support/register';
 
 /**
  * Flujo demostrable de la especificación (sección 1):
@@ -48,9 +49,7 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   await page.getByLabel('Moneda').fill('PEN');
   await page.getByLabel('Idioma / región').fill('es-PE');
   await page.getByLabel('Zona horaria').fill('America/Lima');
-  await page.getByRole('button', { name: 'Crear tienda' }).click();
-
-  await expect(page).toHaveURL(/\/[0-9a-f-]{36}\/dashboard$/);
+  await submitStoreRegistration(page);
   const organizationId = page.url().match(/\/([0-9a-f-]{36})\/dashboard/)![1]!;
   await expect(page.getByRole('heading', { name: 'Panel' })).toBeVisible();
 
