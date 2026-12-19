@@ -58,6 +58,7 @@ export default defineConfig({
         CORS_ORIGINS: APP,
         APP_URL: APP,
         SWAGGER_ENABLED: 'false',
+        TOTP_KEY: 'clave-e2e-solo-para-pruebas-de-dos-pasos-0123456789',
       },
     },
     {
