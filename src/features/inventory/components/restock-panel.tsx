@@ -187,9 +187,24 @@ function OrderButtons({
     successMessage: 'Borrador creado: revísalo y envíalo en Compras',
     onSuccess: (_, supplierId) => setCreated((all) => [...all, supplierId]),
   });
+  const pending = [...suppliers.keys()].filter((id) => !created.includes(id));
+  async function createAll() {
+    for (const id of pending) {
+      try {
+        await mutation.mutateAsync(id);
+      } catch {
+        return; // el aviso de error ya lo muestra la mutación
+      }
+    }
+  }
   if (suppliers.size === 0) return null;
   return (
     <div className="flex flex-wrap gap-2">
+      {pending.length > 1 ? (
+        <Button onClick={() => void createAll()} disabled={mutation.isPending}>
+          Crear las {pending.length} órdenes
+        </Button>
+      ) : null}
       {[...suppliers].map(([id, group]) => (
         <Button
           key={id}
