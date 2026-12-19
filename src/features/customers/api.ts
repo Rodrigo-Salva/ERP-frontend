@@ -21,6 +21,8 @@ export interface CustomerBody {
   consent?: true;
   archived?: boolean;
   creditLimit?: string | null;
+  discountRate?: string;
+  wholesale?: boolean;
 }
 
 export interface Account {

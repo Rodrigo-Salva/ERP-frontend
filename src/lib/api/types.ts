@@ -106,6 +106,9 @@ export interface Customer {
   consentAt: string;
   archivedAt: string | null;
   creditLimit?: string | null;
+  /** % de descuento fijo y precio por mayor en toda compra. */
+  discountRate?: string;
+  wholesale?: boolean;
   /** Deuda al fiado. */
   balance?: string;
 }

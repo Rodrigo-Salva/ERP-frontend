@@ -43,6 +43,11 @@ const schema = z.object({
     .string()
     .trim()
     .regex(/^$|^(0|[1-9]\d{0,13})(\.\d{1,4})?$/, 'Importe no válido'),
+  discountRate: z
+    .string()
+    .trim()
+    .regex(/^$|^(100|[1-9]?\d)(\.\d{1,2})?$/, 'Entre 0 y 100'),
+  wholesale: z.boolean(),
   consent: z
     .boolean()
     .refine(
@@ -229,6 +234,8 @@ function CustomerDialog({
       email: '',
       phone: '',
       creditLimit: '',
+      discountRate: '',
+      wholesale: false,
       consent: false,
     },
   });
@@ -241,6 +248,11 @@ function CustomerDialog({
       email: customer?.email ?? '',
       phone: customer?.phone ?? '',
       creditLimit: customer?.creditLimit ?? '',
+      discountRate:
+        customer && Number(customer.discountRate)
+          ? String(Number(customer.discountRate))
+          : '',
+      wholesale: customer?.wholesale ?? false,
       // Un cliente existente ya dio su consentimiento al registrarse.
       consent: customer !== null,
     });
@@ -254,7 +266,13 @@ function CustomerDialog({
         email: v.email ?? null,
         phone: v.phone ?? null,
         // Solo gestión puede fijarlo; el servidor también lo exige.
-        ...(isManager ? { creditLimit: v.creditLimit || null } : {}),
+        ...(isManager
+          ? {
+              creditLimit: v.creditLimit || null,
+              discountRate: v.discountRate || '0',
+              wholesale: v.wholesale,
+            }
+          : {}),
       };
       return saveCustomer(
         organizationId,
@@ -301,6 +319,25 @@ function CustomerDialog({
             {...form.register('creditLimit')}
           />
         </FormField>
+      ) : null}
+      {isManager ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            id="c-discount"
+            label="Descuento fijo (%)"
+            error={errors.discountRate?.message}
+          >
+            <Input
+              id="c-discount"
+              inputMode="decimal"
+              {...form.register('discountRate')}
+            />
+          </FormField>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm">
+            <input type="checkbox" {...form.register('wholesale')} />
+            Siempre precio por mayor
+          </label>
+        </div>
       ) : null}
       {!customer ? (
         <div className="space-y-1">
