@@ -310,7 +310,7 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   await go(page, organizationId, 'customers');
   await page.getByRole('button', { name: 'Nuevo cliente' }).click();
   await page.getByLabel('Nombre').fill('Vecino Fiado');
-  await page.getByRole('checkbox').check();
+  await page.getByRole('checkbox', { name: /autoriza/ }).check();
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByRole('row', { name: /Vecino Fiado/ })).toBeVisible();
 
