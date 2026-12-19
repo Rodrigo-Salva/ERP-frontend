@@ -24,6 +24,8 @@ export interface CustomerBody {
   discountRate?: string;
   wholesale?: boolean;
   groupId?: string | null;
+  whatsappOptIn?: boolean;
+  birthday?: string | null;
 }
 
 export interface Account {
@@ -66,3 +68,30 @@ export const saveCustomer = (o: string, body: CustomerBody, id?: string) =>
   id
     ? api.patch<Customer>(`${base(o)}/${id}`, { body })
     : api.post<Customer>(base(o), { body });
+
+export interface PaymentPlan {
+  id: string;
+  createdAt: string;
+  installments: Array<{
+    dueOn: string;
+    amount: string;
+    status: 'PAID' | 'PENDING' | 'OVERDUE';
+  }>;
+}
+export const fetchPaymentPlan = (
+  o: string,
+  customerId: string,
+  signal?: AbortSignal,
+) =>
+  api.get<{ plan: PaymentPlan | null }>(
+    `${base(o)}/${customerId}/payment-plan`,
+    { signal },
+  );
+export const createPaymentPlan = (
+  o: string,
+  customerId: string,
+  installments: Array<{ dueOn: string; amount: string }>,
+) =>
+  api.post<{ id: string }>(`${base(o)}/${customerId}/payment-plan`, {
+    body: { installments },
+  });

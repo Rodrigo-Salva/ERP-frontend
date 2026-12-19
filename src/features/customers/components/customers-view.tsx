@@ -52,6 +52,8 @@ const schema = z.object({
     .regex(/^$|^(100|[1-9]?\d)(\.\d{1,2})?$/, 'Entre 0 y 100'),
   wholesale: z.boolean(),
   groupId: z.string(),
+  whatsappOptIn: z.boolean(),
+  birthday: z.string(),
   consent: z
     .boolean()
     .refine(
@@ -254,6 +256,8 @@ function CustomerDialog({
       discountRate: '',
       wholesale: false,
       groupId: '',
+      whatsappOptIn: false,
+      birthday: '',
       consent: false,
     },
   });
@@ -277,6 +281,8 @@ function CustomerDialog({
           : '',
       wholesale: customer?.wholesale ?? false,
       groupId: customer?.groupId ?? '',
+      whatsappOptIn: customer?.whatsappOptIn ?? false,
+      birthday: customer?.birthday?.slice(0, 10) ?? '',
       // Un cliente existente ya dio su consentimiento al registrarse.
       consent: customer !== null,
     });
@@ -289,6 +295,8 @@ function CustomerDialog({
         name: v.name,
         email: v.email ?? null,
         phone: v.phone ?? null,
+        whatsappOptIn: v.whatsappOptIn,
+        birthday: v.birthday || null,
         // Solo gestión puede fijarlo; el servidor también lo exige.
         ...(isManager
           ? {
@@ -374,6 +382,26 @@ function CustomerDialog({
           </label>
         </div>
       ) : null}
+      <FormField
+        id="c-birthday"
+        label="Cumpleaños (opcional)"
+        error={errors.birthday?.message}
+      >
+        <Input
+          id="c-birthday"
+          type="date"
+          className="max-w-48"
+          {...form.register('birthday')}
+        />
+      </FormField>
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          {...form.register('whatsappOptIn')}
+        />
+        El cliente acepta recibir avisos por WhatsApp (pedidos y recordatorios).
+      </label>
       {!customer ? (
         <div className="space-y-1">
           <label className="flex items-start gap-2 text-sm">

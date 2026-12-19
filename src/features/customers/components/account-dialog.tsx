@@ -23,6 +23,7 @@ import {
   voidPayment,
   type Account,
 } from '../api';
+import { PaymentPlanSection } from './payment-plan-section';
 import { PaymentReceipt } from './payment-receipt';
 
 const KINDS = {
@@ -142,6 +143,10 @@ function Body({ customer }: { customer: Customer }) {
                 </span>
               ) : null}
             </p>
+            <PaymentPlanSection
+              customerId={customerId}
+              balance={account.balance}
+            />
             {/[1-9]/.test(account.balance) ? (
               sessions.data?.length ? (
                 <form onSubmit={submit} className="space-y-3">
