@@ -63,6 +63,7 @@ export function PriceHistoryPanel({
       <QueryState query={query}>
         {(data) => (
           <>
+            <SupplierComparison purchases={data.purchases} />
             <section>
               <h4 className="mb-1 text-sm font-medium">Lo que te cobraron</h4>
               {data.purchases.length === 0 ? (
@@ -149,5 +150,40 @@ export function PriceHistoryPanel({
         )}
       </QueryState>
     </div>
+  );
+}
+
+/** Último costo de cada proveedor, con el más barato marcado. Las compras vienen de la más nueva a la más vieja. */
+function SupplierComparison({
+  purchases,
+}: {
+  purchases: History['purchases'];
+}) {
+  const { money } = useOrganization();
+  const last = new Map<string, string>();
+  for (const p of purchases)
+    if (p.supplierName && !last.has(p.supplierName))
+      last.set(p.supplierName, p.unitCost);
+  if (last.size < 2) return null;
+  const rows = [...last].sort((a, b) => Number(a[1]) - Number(b[1]));
+  return (
+    <section>
+      <h4 className="mb-1 text-sm font-medium">Comparar proveedores</h4>
+      <ul className="divide-y divide-border text-sm">
+        {rows.map(([name, cost], index) => (
+          <li key={name} className="flex justify-between py-1">
+            <span>
+              {name}
+              {index === 0 ? (
+                <span className="ml-2 text-xs font-medium text-success">
+                  el más barato
+                </span>
+              ) : null}
+            </span>
+            <span className="tabular-nums">{money(cost)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

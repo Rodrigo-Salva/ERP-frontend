@@ -13,6 +13,7 @@ import { Pagination } from '@/components/ui/data/pagination';
 import { EmptyBlock, QueryState } from '@/components/ui/data/query-state';
 import { Select } from '@/components/ui/forms/select';
 import { Table, TD, TH, THead, TR } from '@/components/ui/data/table';
+import { api } from '@/lib/api/client';
 import { useApiMutation } from '@/lib/hooks/use-api-mutation';
 import { useDebounced } from '@/lib/hooks/use-debounced';
 import { useCategories } from '@/lib/queries/reference';
@@ -73,6 +74,19 @@ export function ProductsView() {
       p.archivedAt ? 'Producto archivado' : 'Producto restaurado',
   });
 
+  const barcodes = useApiMutation({
+    mutationFn: () =>
+      api.post<{ assigned: number }>(
+        `/organizations/${organizationId}/products/barcodes`,
+        { body: {} },
+      ),
+    invalidate: [productsPrefix(organizationId)],
+    successMessage: (r) =>
+      r.assigned
+        ? `${r.assigned} códigos creados: ya puedes imprimir sus etiquetas`
+        : 'Todos los productos ya tienen código',
+  });
+
   const reset = () => setPage(1);
 
   return (
@@ -85,6 +99,13 @@ export function ProductsView() {
             <>
               <Button variant="outline" onClick={() => setLabelling(true)}>
                 Etiquetas
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => barcodes.mutate()}
+                disabled={barcodes.isPending}
+              >
+                Crear códigos
               </Button>
               <Button variant="outline" onClick={() => setCombos(true)}>
                 Combos
