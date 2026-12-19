@@ -59,16 +59,27 @@ npm run build
 npm run test:e2e      # Playwright en un navegador real (ver abajo)
 ```
 
-Última verificación (27 de noviembre de 2026): lint sin advertencias, tipos, 73 pruebas unitarias, build de producción y 3 pruebas E2E aprobadas.
+Última verificación (diciembre de 2026): lint sin advertencias, tipos, 89 pruebas unitarias, build de producción y 8 pruebas E2E aprobadas.
 
 ### Pruebas E2E
 
 `npm run test:e2e` levanta **un backend aislado** (puerto 3100, contra la base `*_test` de `backend/.env`; nunca la de desarrollo) y esta aplicación compilada (puerto 5174), y recorre la interfaz en Chromium:
 
-- `e2e/store-flow.spec.ts` — el flujo demostrable de la spec: registrar tienda → crear unidad y producto → proveedor, orden de compra y recepción → comprobar inventario → abrir caja → vender con recibo → comprobar descuento de stock e historial → cerrar caja con diferencia de −0.50 → reportes → cerrar sesión. Además falla si el navegador lanza cualquier excepción no controlada.
-- `e2e/access.spec.ts` — invitar a un cajero por correo (el buzón local del backend), aceptar la invitación (un solo uso), comprobar que el cajero no ve ni alcanza compras, configuración, auditoría ni gastos (404) ni otra organización, y recuperar la contraseña con un enlace de un solo uso.
+- `e2e/flows/store-flow.spec.ts` — el flujo demostrable de la spec: registrar tienda → crear unidad y producto → proveedor, orden de compra y recepción → comprobar inventario → abrir caja → vender con recibo → comprobar descuento de stock e historial → cerrar caja con diferencia de −0.50 → reportes → cerrar sesión. Además falla si el navegador lanza cualquier excepción no controlada.
+- `e2e/flows/access.spec.ts` — invitar a un cajero por correo (el buzón local del backend), aceptar la invitación (un solo uso), comprobar que el cajero no ve ni alcanza compras, configuración, auditoría ni gastos (404) ni otra organización, y recuperar la contraseña con un enlace de un solo uso.
+- `e2e/features/catalog.spec.ts` — activar el catálogo en Configuración, abrirlo sin sesión, hacer un pedido anónimo y aceptarlo desde el punto de venta.
+- `e2e/features/whatsapp.spec.ts` — permiso del cliente, interruptores de la tienda y panel de WhatsApp (espera 61 s por el límite de registros).
+- `e2e/features/offline-sales.spec.ts` — corta Internet con el punto de venta abierto, cobra, y comprueba que la venta se envía sola al volver.
+- `e2e/features/sales-extras.spec.ts` — cupón y número de operación en el cobro, cumpleaños y plan de cuotas del cliente, pestaña Rentabilidad con sus descargas y el aviso de WhatsApp al proveedor.
+- `e2e/features/two-factor.spec.ts` — activar los dos pasos desde Seguridad y usarlos al iniciar sesión.
 
 Requisitos: `npm run build` en `backend/` y en `frontend/`, migraciones aplicadas a la base de pruebas (`npm run db:deploy:test` en `backend/`) y, la primera vez, `npx playwright install chromium`.
+
+## Ventas sin conexión
+
+El punto de venta sigue cobrando si se cae Internet **con la pantalla ya abierta**: la búsqueda usa una copia local del catálogo (se renueva cada 10 minutos con conexión), el cobro anota la venta en este navegador (`localStorage`) y se envía sola al volver la conexión, con la misma clave de idempotencia en cada reintento, así que nunca se cobra dos veces. El total mostrado sin conexión es una **estimación**: al enviarse, el servidor recalcula precios, impuestos y stock y la pantalla «Ventas sin enviar» avisa si el total cambió o si la venta fue rechazada (por ejemplo, sin stock o con la caja cerrada).
+
+Límites: no hay modo sin conexión al *cargar* la aplicación (no usa service worker); solo se aceptan ventas pagadas completas con un método; el fiado, los puntos y la entrega de separados requieren conexión. Código en `src/features/sales/offline*.ts`, probado con `tests/features/offline-sales.test.ts` y `e2e/features/offline-sales.spec.ts`.
 
 ## Arquitectura
 
@@ -84,7 +95,7 @@ src/
   config/         Configuración declarativa (mapa de navegación por rol).
   proxy.ts        Redirección optimista a /login si no hay cookie.
 tests/            Pruebas unitarias y de componentes (espejo de src/).
-e2e/              Pruebas de extremo a extremo con Playwright.
+e2e/              Pruebas de extremo a extremo con Playwright: flows/ (recorridos completos), features/ (funciones) y ui/ (diseño).
 ```
 
 ### Capas y reglas de importación
