@@ -16,6 +16,7 @@ import {
   fetchOrders,
   ordersKey,
   purchasesPrefix,
+  sendOrderToSupplier,
   transitionOrder,
 } from '../api';
 import {
@@ -59,6 +60,12 @@ export function OrdersPanel() {
     }) => transitionOrder(organizationId, order.id, action),
     invalidate: [purchasesPrefix(organizationId)],
     successMessage: 'Orden actualizada',
+  });
+
+  const whatsapp = useApiMutation({
+    mutationFn: (order: PurchaseOrder) =>
+      sendOrderToSupplier(organizationId, order.id),
+    successMessage: 'Pedido enviado al proveedor por WhatsApp',
   });
 
   return (
@@ -175,6 +182,17 @@ export function OrdersPanel() {
                               onClick={() => setReturning(order)}
                             >
                               Devolver
+                            </Button>
+                          ) : null}
+                          {order.status === 'SENT' ||
+                          order.status === 'PARTIAL' ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={whatsapp.isPending}
+                              onClick={() => whatsapp.mutate(order)}
+                            >
+                              WhatsApp
                             </Button>
                           ) : null}
                           {order.status === 'DRAFT' ||

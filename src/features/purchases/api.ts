@@ -130,3 +130,8 @@ export const receiveOrder = (
     body,
     idempotencyKey,
   });
+
+export const sendOrderToSupplier = (o: string, id: string) =>
+  api.post<{ sent: boolean }>(`${base(o)}/purchase-orders/${id}/whatsapp`, {
+    body: {},
+  });
