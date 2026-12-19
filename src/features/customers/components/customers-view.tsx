@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/data/badge';
 import { Button } from '@/components/ui/button';
 import { FormDialog } from '@/components/ui/overlays/form-dialog';
 import { FormField } from '@/components/ui/forms/form-field';
+import { Select } from '@/components/ui/forms/select';
 import { Input } from '@/components/ui/forms/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/data/pagination';
@@ -32,6 +33,7 @@ import {
 } from '../api';
 import { AccountDialog } from './account-dialog';
 import { CustomersImportDialog } from './import-dialog';
+import { fetchGroups, groupsKey, GroupsDialog } from './groups-dialog';
 import { ProfileDialog } from './profile-dialog';
 import { ReceivablesDialog } from './receivables-dialog';
 
@@ -49,6 +51,7 @@ const schema = z.object({
     .trim()
     .regex(/^$|^(100|[1-9]?\d)(\.\d{1,2})?$/, 'Entre 0 y 100'),
   wholesale: z.boolean(),
+  groupId: z.string(),
   consent: z
     .boolean()
     .refine(
@@ -69,6 +72,7 @@ export function CustomersView() {
   const [editing, setEditing] = useState<Customer | 'new' | null>(null);
   const [receivables, setReceivables] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [groups, setGroups] = useState(false);
   const params = {
     page,
     limit: LIMIT,
@@ -96,6 +100,9 @@ export function CustomersView() {
         description="Datos mínimos de clientes, con su consentimiento registrado."
         actions={
           <>
+            <Button variant="outline" onClick={() => setGroups(true)}>
+              Grupos
+            </Button>
             <Button variant="outline" onClick={() => setImporting(true)}>
               Importar
             </Button>
@@ -213,6 +220,7 @@ export function CustomersView() {
         )}
       </QueryState>
       <AccountDialog customer={account} onClose={() => setAccount(null)} />
+      <GroupsDialog open={groups} onClose={() => setGroups(false)} />
       <CustomersImportDialog
         open={importing}
         onClose={() => setImporting(false)}
@@ -245,10 +253,16 @@ function CustomerDialog({
       creditLimit: '',
       discountRate: '',
       wholesale: false,
+      groupId: '',
       consent: false,
     },
   });
   const errors = form.formState.errors;
+  const groupList = useQuery({
+    queryKey: groupsKey(organizationId),
+    queryFn: ({ signal }) => fetchGroups(organizationId, signal),
+    enabled: isManager,
+  });
 
   useEffect(() => {
     if (editing === null) return;
@@ -262,6 +276,7 @@ function CustomerDialog({
           ? String(Number(customer.discountRate))
           : '',
       wholesale: customer?.wholesale ?? false,
+      groupId: customer?.groupId ?? '',
       // Un cliente existente ya dio su consentimiento al registrarse.
       consent: customer !== null,
     });
@@ -280,6 +295,7 @@ function CustomerDialog({
               creditLimit: v.creditLimit || null,
               discountRate: v.discountRate || '0',
               wholesale: v.wholesale,
+              groupId: v.groupId || null,
             }
           : {}),
       };
@@ -341,6 +357,16 @@ function CustomerDialog({
               inputMode="decimal"
               {...form.register('discountRate')}
             />
+          </FormField>
+          <FormField id="c-group" label="Grupo">
+            <Select id="c-group" {...form.register('groupId')}>
+              <option value="">Sin grupo</option>
+              {groupList.data?.items.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </Select>
           </FormField>
           <label className="flex items-center gap-2 self-end pb-2 text-sm">
             <input type="checkbox" {...form.register('wholesale')} />

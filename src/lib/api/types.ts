@@ -109,6 +109,7 @@ export interface Customer {
   /** % de descuento fijo y precio por mayor en toda compra. */
   discountRate?: string;
   wholesale?: boolean;
+  groupId?: string | null;
   /** Deuda al fiado. */
   balance?: string;
 }

@@ -23,6 +23,7 @@ export interface CustomerBody {
   creditLimit?: string | null;
   discountRate?: string;
   wholesale?: boolean;
+  groupId?: string | null;
 }
 
 export interface Account {
