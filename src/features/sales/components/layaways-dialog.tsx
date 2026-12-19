@@ -15,6 +15,7 @@ import { cashKeys } from '@/lib/queries/cash';
 import { usePaymentMethods } from '@/lib/queries/reference';
 import {
   cancelLayaway,
+  dispatchLayaway,
   createLayaway,
   depositLayaway,
   layawaysKey,
@@ -69,6 +70,7 @@ function Body({
   const [amount, setAmount] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [note, setNote] = useState('');
+  const [address, setAddress] = useState('');
   const [paying, setPaying] = useState<{ id: string; amount: string } | null>(
     null,
   );
@@ -78,6 +80,12 @@ function Body({
   });
   const refresh = [layawaysKey(organizationId), cashKeys.all(organizationId)];
 
+  const dispatch = useApiMutation({
+    mutationFn: (l: Layaway) => dispatchLayaway(organizationId, l.id),
+    invalidate: [layawaysKey(organizationId)],
+    successMessage: 'Pedido en camino',
+  });
+
   const create = useApiMutation({
     mutationFn: () => {
       const body = {
@@ -86,6 +94,7 @@ function Body({
         customerId,
         ...(note.trim() ? { note: note.trim() } : {}),
         ...(dueDate ? { dueDate } : {}),
+        ...(address.trim() ? { delivery: { address: address.trim() } } : {}),
         lines: cart.map((l) => ({
           variantId: l.variantId,
           presentationId: l.presentationId,
@@ -104,6 +113,7 @@ function Body({
       idem.renew();
       setAmount('');
       setNote('');
+      setAddress('');
       setDueDate('');
       onCreated();
     },
@@ -192,6 +202,12 @@ function Body({
               </label>
             </div>
             <Input
+              aria-label="Dirección de entrega"
+              placeholder="Dirección (si es pedido a domicilio)"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+            <Input
               aria-label="Nota del separado"
               placeholder="Nota (opcional)"
               value={note}
@@ -234,6 +250,14 @@ function Body({
                           .join(', ')}
                         {l.note ? ` — ${l.note}` : ''}
                       </p>
+                      {l.delivery ? (
+                        <p className="text-xs font-medium">
+                          A domicilio: {l.address}
+                          {l.onTheWayAt
+                            ? ' · en camino'
+                            : ' · pendiente de salir'}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="flex gap-1">
                       <Button
@@ -245,6 +269,16 @@ function Body({
                       >
                         Entregar
                       </Button>
+                      {l.delivery && !l.onTheWayAt ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={dispatch.isPending}
+                          onClick={() => dispatch.mutate(l)}
+                        >
+                          En camino
+                        </Button>
+                      ) : null}
                       <Button
                         variant="outline"
                         size="sm"

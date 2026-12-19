@@ -146,6 +146,9 @@ export interface Layaway {
   balance: Decimal;
   dueDate: string | null;
   note: string | null;
+  delivery: boolean;
+  address: string | null;
+  onTheWayAt: string | null;
   createdAt: string;
   lines: Array<{
     variantId: string;
@@ -194,3 +197,6 @@ export const cancelLayaway = (
     body,
     idempotencyKey,
   });
+
+export const dispatchLayaway = (o: string, id: string) =>
+  api.post<unknown>(`${base(o)}/layaways/${id}/dispatch`, { body: {} });

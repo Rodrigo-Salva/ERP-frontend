@@ -226,7 +226,7 @@ export function PosView({ session }: { session: CashSession }) {
               Cotizaciones
             </Button>
             <Button variant="outline" onClick={() => setLayaways(true)}>
-              Separados
+              Separados y pedidos
             </Button>
             <Badge tone="success">Caja abierta</Badge>
           </>
