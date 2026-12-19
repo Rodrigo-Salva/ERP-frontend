@@ -20,6 +20,14 @@ interface Results {
     netProfit: string;
   }>;
   staff: Array<{ id: string; name: string; sales: number; total: string }>;
+  shifts: Array<{
+    id: string;
+    name: string;
+    sessions: number;
+    hours: string;
+    difference: string;
+    shortages: number;
+  }>;
   shrinkageReasons: Array<{ reason: string; units: string; value: string }>;
   goal: { daily: string | null; today: string };
 }
@@ -140,6 +148,46 @@ export function ResultsTab({ branchId }: { branchId?: string }) {
                 Ventas sin impuestos, menos devoluciones. La merma son los
                 ajustes de inventario que bajan stock.
               </p>
+              <Card>
+                <h3 className="mb-2 text-sm font-semibold">
+                  Turnos de caja (este mes)
+                </h3>
+                {data.shifts.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Sin turnos este mes.
+                  </p>
+                ) : (
+                  <Table>
+                    <THead>
+                      <TR>
+                        <TH>Persona</TH>
+                        <TH numeric>Turnos</TH>
+                        <TH numeric>Horas</TH>
+                        <TH numeric>Diferencia total</TH>
+                        <TH numeric>Veces que faltó</TH>
+                      </TR>
+                    </THead>
+                    <tbody>
+                      {data.shifts.map((p) => (
+                        <TR key={p.id}>
+                          <TD>{p.name}</TD>
+                          <TD numeric>{p.sessions}</TD>
+                          <TD numeric>{p.hours}</TD>
+                          <TD
+                            numeric
+                            className={
+                              Number(p.difference) < 0 ? 'text-destructive' : ''
+                            }
+                          >
+                            {money(p.difference)}
+                          </TD>
+                          <TD numeric>{p.shortages}</TD>
+                        </TR>
+                      ))}
+                    </tbody>
+                  </Table>
+                )}
+              </Card>
               <div className="grid gap-4 md:grid-cols-2">
                 <Card>
                   <h3 className="mb-2 text-sm font-semibold">
