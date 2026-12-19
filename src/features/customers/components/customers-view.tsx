@@ -31,6 +31,7 @@ import {
   saveCustomer,
 } from '../api';
 import { AccountDialog } from './account-dialog';
+import { CustomersImportDialog } from './import-dialog';
 import { ProfileDialog } from './profile-dialog';
 import { ReceivablesDialog } from './receivables-dialog';
 
@@ -67,6 +68,7 @@ export function CustomersView() {
   const q = useDebounced(text.trim());
   const [editing, setEditing] = useState<Customer | 'new' | null>(null);
   const [receivables, setReceivables] = useState(false);
+  const [importing, setImporting] = useState(false);
   const params = {
     page,
     limit: LIMIT,
@@ -94,6 +96,9 @@ export function CustomersView() {
         description="Datos mínimos de clientes, con su consentimiento registrado."
         actions={
           <>
+            <Button variant="outline" onClick={() => setImporting(true)}>
+              Importar
+            </Button>
             <Button variant="outline" onClick={() => setReceivables(true)}>
               Por cobrar
             </Button>
@@ -208,6 +213,10 @@ export function CustomersView() {
         )}
       </QueryState>
       <AccountDialog customer={account} onClose={() => setAccount(null)} />
+      <CustomersImportDialog
+        open={importing}
+        onClose={() => setImporting(false)}
+      />
       <ReceivablesDialog
         open={receivables}
         onClose={() => setReceivables(false)}
