@@ -16,6 +16,7 @@ export const ENABLED_MODULES = [
   // ── Fase 3 · Abastecimiento y clientes ────────────────────────────────────
   'purchases', // Compras y proveedores
   'production', // Recetas y producción
+  'payroll', // Personal, asistencia y sueldos
   'customers', // Clientes
 
   // ── Fase 4 · Análisis y administración ────────────────────────────────────

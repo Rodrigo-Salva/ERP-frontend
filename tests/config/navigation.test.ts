@@ -48,6 +48,8 @@ describe('navegación por rol', () => {
     for (const role of ['OWNER', 'ADMIN', 'MANAGER'] as const)
       expect(allowed(role)).toContain('production');
     expect(allowed('CASHIER')).not.toContain('production');
+    expect(allowed('CASHIER')).not.toContain('payroll');
+    expect(allowed('MANAGER')).toContain('payroll');
     for (const key of ['deliveries', 'production', 'appointments'])
       expect(allowed('VIEWER')).not.toContain(key);
   });

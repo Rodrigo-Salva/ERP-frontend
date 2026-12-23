@@ -44,6 +44,7 @@ export const NAVIGATION: readonly NavItem[] = [
   item('inventory', 'Inventario', 'inventory', ALL),
   item('purchases', 'Compras', 'purchases', MANAGEMENT),
   item('production', 'Producción', 'production', MANAGEMENT),
+  item('payroll', 'Personal', 'payroll', MANAGEMENT),
   item('customers', 'Clientes', 'customers', SELLING),
   item('reports', 'Reportes', 'reports', ALL),
   item('audit', 'Auditoría', 'audit', ADMINS),

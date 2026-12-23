@@ -42,6 +42,7 @@ const groups = [
       'inventory',
       'purchases',
       'production',
+      'payroll',
       'customers',
     ],
   },
