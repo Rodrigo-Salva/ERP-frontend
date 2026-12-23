@@ -40,6 +40,16 @@ describe('navegación por rol', () => {
       expect(cashier).not.toContain(key);
   });
 
+  it('reparto lo usa quien vende y producción solo quien gestiona', () => {
+    for (const role of ['OWNER', 'ADMIN', 'MANAGER', 'CASHIER'] as const)
+      expect(allowed(role)).toContain('deliveries');
+    for (const role of ['OWNER', 'ADMIN', 'MANAGER'] as const)
+      expect(allowed(role)).toContain('production');
+    expect(allowed('CASHIER')).not.toContain('production');
+    for (const key of ['deliveries', 'production'])
+      expect(allowed('VIEWER')).not.toContain(key);
+  });
+
   it('solo lectura consulta sin poder vender', () => {
     const viewer = allowed('VIEWER');
     expect(viewer).toEqual(
