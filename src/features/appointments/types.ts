@@ -1,0 +1,47 @@
+import type { Decimal } from '@/lib/api/types';
+
+export type AppointmentStatus =
+  'SCHEDULED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
+
+export interface AppointmentService {
+  id: string;
+  name: string;
+  durationMin: number;
+  price: Decimal;
+  archivedAt: string | null;
+}
+
+export interface Professional {
+  id: string;
+  branchId: string;
+  name: string;
+  phone: string | null;
+  /** Hora local de la sede, "HH:MM". */
+  workStart: string;
+  workEnd: string;
+  /** 0 = domingo … 6 = sábado. */
+  workDays: number[];
+  archivedAt: string | null;
+}
+
+export interface Appointment {
+  id: string;
+  status: AppointmentStatus;
+  startsAt: string;
+  endsAt: string;
+  customerId: string;
+  customerName: string;
+  customerPhone: string | null;
+  professionalId: string;
+  professionalName: string;
+  serviceId: string;
+  serviceName: string;
+  price: Decimal;
+  note: string | null;
+  cancelReason: string | null;
+}
+
+export interface Slot {
+  startsAt: string;
+  label: string;
+}
