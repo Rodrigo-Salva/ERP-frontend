@@ -28,7 +28,14 @@ const groups = [
   },
   {
     label: 'Gestión',
-    keys: ['products', 'categories', 'inventory', 'purchases', 'customers'],
+    keys: [
+      'products',
+      'categories',
+      'inventory',
+      'purchases',
+      'production',
+      'customers',
+    ],
   },
   { label: 'Administración', keys: ['reports', 'audit', 'settings'] },
 ];

@@ -8,4 +8,6 @@ export const MOVEMENT_KINDS: Record<string, string> = {
   TRANSFER_OUT: 'Transferencia (salida)',
   TRANSFER_IN: 'Transferencia (entrada)',
   TRANSFER_CANCEL: 'Transferencia cancelada',
+  PRODUCTION_OUT: 'Producción (insumo usado)',
+  PRODUCTION_IN: 'Producción (producto hecho)',
 };
