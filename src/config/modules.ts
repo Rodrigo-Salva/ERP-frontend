@@ -10,6 +10,7 @@ export const ENABLED_MODULES = [
   // ── Fase 2 · Control del efectivo ─────────────────────────────────────────
   'cash', // Caja (aperturas, movimientos y cierres)
   'expenses', // Gastos
+  'deliveries', // Reparto de pedidos a domicilio
 
   // ── Fase 3 · Abastecimiento y clientes ────────────────────────────────────
   'purchases', // Compras y proveedores

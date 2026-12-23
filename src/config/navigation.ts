@@ -37,6 +37,7 @@ export const NAVIGATION: readonly NavItem[] = [
   item('sales', 'Ventas', 'sales/history', SELLING),
   item('cash', 'Caja', 'cash', SELLING),
   item('expenses', 'Gastos', 'expenses', MANAGEMENT),
+  item('deliveries', 'Reparto', 'deliveries', SELLING),
   item('products', 'Productos', 'products', ALL, { exact: true }),
   item('categories', 'Categorías y unidades', 'products/categories', ALL),
   item('inventory', 'Inventario', 'inventory', ALL),

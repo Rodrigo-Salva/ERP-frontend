@@ -24,7 +24,7 @@ interface AppShellProps {
 const groups = [
   {
     label: 'Mi negocio',
-    keys: ['dashboard', 'pos', 'sales', 'cash', 'expenses'],
+    keys: ['dashboard', 'pos', 'sales', 'deliveries', 'cash', 'expenses'],
   },
   {
     label: 'Gestión',
