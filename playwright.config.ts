@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /**
- * E2E contra un backend aislado (puerto 3100) y la base de pruebas del backend
+ * E2E contra un backend aislado (puerto 3190, aparte del servicio de WhatsApp) y la base de pruebas del backend
  * (TEST_DATABASE_URL), nunca contra la base de desarrollo. Requiere:
  *   - backend compilado (`npm run build` en backend/) y migraciones aplicadas a la base de pruebas
  *   - frontend compilado con todos los módulos: `NEXT_PUBLIC_ALL_MODULES=true npm run build`
@@ -26,7 +26,7 @@ if (!new URL(databaseUrl).pathname.endsWith('_test'))
     'El E2E solo corre contra una base cuyo nombre termine en _test.',
   );
 
-const BACKEND = 'http://127.0.0.1:3100';
+const BACKEND = 'http://127.0.0.1:3190';
 const APP = 'http://localhost:5174';
 
 export default defineConfig({
@@ -52,12 +52,15 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 60_000,
       env: {
-        PORT: '3100',
+        PORT: '3190',
         HOST: '127.0.0.1',
         DATABASE_URL: databaseUrl,
         CORS_ORIGINS: APP,
         APP_URL: APP,
         SWAGGER_ENABLED: 'false',
+        // Sin WhatsApp: no se hereda el servicio real que haya en backend/.env.
+        WHATSAPP_URL: '',
+        WHATSAPP_API_KEY: '',
         TOTP_KEY: 'clave-e2e-solo-para-pruebas-de-dos-pasos-0123456789',
       },
     },
