@@ -1,0 +1,81 @@
+import { expect, test } from '@playwright/test';
+import { submitStoreRegistration } from '../support/register';
+
+/**
+ * Personal y sueldos: se registra un empleado, se marca su entrada y salida, se anota una falta,
+ * se agrega un bono y se paga el sueldo, que aparece como gasto.
+ */
+const unique = Date.now().toString(36);
+const password = 'clave-e2e-solo-pruebas-2026';
+
+test('lleva la asistencia, calcula el sueldo del mes y lo paga como gasto', async ({
+  page,
+}) => {
+  await page.goto('/register');
+  await page.getByLabel('Tu nombre').fill('Dueño Personal');
+  await page.getByLabel('Correo').fill(`personal-${unique}@example.test`);
+  await page.getByLabel(/^Contraseña/).fill(password);
+  await page.getByLabel('Nombre de la tienda').fill(`Panadería ${unique}`);
+  await page.getByLabel('Moneda').fill('PEN');
+  await page.getByLabel('Idioma / región').fill('es-PE');
+  await page.getByLabel('Zona horaria').fill('America/Lima');
+  await submitStoreRegistration(page);
+  const org = page.url().match(/\/([0-9a-f-]{36})\/dashboard/)![1]!;
+
+  await page.goto(`/${org}/payroll`);
+  await expect(
+    page.getByRole('heading', { name: 'Personal y sueldos', level: 1 }),
+  ).toBeVisible();
+
+  // --- Empleado ---
+  await page.getByRole('tab', { name: 'Personal' }).click();
+  await page.getByRole('button', { name: 'Nuevo empleado' }).click();
+  await page.getByLabel('Nombre').fill('Rosa Quispe');
+  await page.getByLabel('Cargo').fill('Panadera');
+  await page.getByLabel('Sueldo mensual').fill('3000.00');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByRole('cell', { name: /Rosa Quispe/ })).toBeVisible();
+
+  // --- Asistencia de hoy: entrada, salida y luego se corrige a falta ---
+  await page.getByRole('tab', { name: 'Asistencia' }).click();
+  const row = page.getByRole('listitem').filter({ hasText: 'Rosa Quispe' });
+  await expect(row).toContainText('Sin anotar');
+  await row.getByRole('button', { name: /Marcar entrada/ }).click();
+  await expect(row).toContainText('Presente');
+  await expect(row).toContainText('Entrada');
+  await row.getByRole('button', { name: /Marcar salida/ }).click();
+  await expect(row).toContainText('Salida');
+  await row.getByRole('button', { name: /Faltó de/ }).click();
+  await expect(row).toContainText('Faltó');
+
+  // --- Sueldos del mes: 1 falta = 3000/30 = 100 de descuento ---
+  await page.getByRole('tab', { name: 'Sueldos' }).click();
+  const sheet = page.getByRole('row').filter({ hasText: 'Rosa Quispe' });
+  await expect(sheet).toContainText('1 · ');
+  await expect(sheet).toContainText(/2[.,]?900[.,]00/);
+
+  // --- Bono de 50 ---
+  await sheet.getByRole('button', { name: /Ajustes de Rosa/ }).click();
+  const adjust = page.getByRole('dialog', { name: /Ajustes de Rosa Quispe/ });
+  await adjust.getByLabel('Monto').fill('50');
+  await adjust.getByRole('button', { name: 'Anotar ajuste' }).click();
+  await expect(adjust.getByText(/Bono · /)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toContainText(/2[.,]?950[.,]00/);
+
+  // --- Pagar ---
+  await sheet.getByRole('button', { name: /Pagar a Rosa/ }).click();
+  const pay = page.getByRole('dialog', { name: 'Pagar sueldo' });
+  await pay.getByRole('button', { name: 'Pagar' }).click();
+  await expect(pay).toBeHidden();
+  await expect(sheet).toContainText('Pagado');
+  await expect(sheet.getByRole('button', { name: /Pagar a Rosa/ })).toHaveCount(
+    0,
+  );
+
+  // --- Quedó como gasto ---
+  await page.goto(`/${org}/expenses`);
+  await expect(
+    page.getByText(/Sueldo \d{4}-\d{2} · Rosa Quispe/),
+  ).toBeVisible();
+});

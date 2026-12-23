@@ -31,6 +31,8 @@ async function go(page: Page, organizationId: string, path: string) {
 }
 
 test('operación completa de una tienda', async ({ page }, testInfo) => {
+  // Es un solo recorrido largo (más de un minuto): el límite general de 90 s le queda justo.
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   // Cualquier excepción no controlada del navegador es un fallo, aunque la prueba siga.
