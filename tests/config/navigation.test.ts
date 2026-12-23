@@ -43,10 +43,12 @@ describe('navegación por rol', () => {
   it('reparto lo usa quien vende y producción solo quien gestiona', () => {
     for (const role of ['OWNER', 'ADMIN', 'MANAGER', 'CASHIER'] as const)
       expect(allowed(role)).toContain('deliveries');
+    for (const role of ['OWNER', 'ADMIN', 'MANAGER', 'CASHIER'] as const)
+      expect(allowed(role)).toContain('appointments');
     for (const role of ['OWNER', 'ADMIN', 'MANAGER'] as const)
       expect(allowed(role)).toContain('production');
     expect(allowed('CASHIER')).not.toContain('production');
-    for (const key of ['deliveries', 'production'])
+    for (const key of ['deliveries', 'production', 'appointments'])
       expect(allowed('VIEWER')).not.toContain(key);
   });
 

@@ -11,6 +11,7 @@ export const ENABLED_MODULES = [
   'cash', // Caja (aperturas, movimientos y cierres)
   'expenses', // Gastos
   'deliveries', // Reparto de pedidos a domicilio
+  'appointments', // Citas y reservas
 
   // ── Fase 3 · Abastecimiento y clientes ────────────────────────────────────
   'purchases', // Compras y proveedores
