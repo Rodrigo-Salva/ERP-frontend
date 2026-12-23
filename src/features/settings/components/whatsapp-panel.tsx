@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useOrganization } from '@/components/providers/organization-context';
 import { Badge, type BadgeTone } from '@/components/ui/data/badge';
 import { Button } from '@/components/ui/button';
@@ -13,9 +14,11 @@ import {
   fetchWhatsappStatus,
   sendBirthdays,
   sendDebtReminders,
+  linkWhatsapp,
   sendInstallmentReminders,
   settingsKey,
   settingsPrefix,
+  unlinkWhatsapp,
   type WhatsappStatus,
 } from '../api';
 
@@ -44,6 +47,22 @@ export function WhatsappPanel() {
   const status = useQuery({
     queryKey: settingsKey(organizationId, 'whatsapp-status'),
     queryFn: ({ signal }) => fetchWhatsappStatus(organizationId, signal),
+    // Mientras se vincula, se consulta seguido para renovar el QR y detectar el escaneo.
+    refetchInterval: (query) =>
+      query.state.data?.state === 'qr' ||
+      query.state.data?.state === 'connecting'
+        ? 3000
+        : false,
+  });
+  const [confirmUnlink, setConfirmUnlink] = useState(false);
+  const link = useApiMutation({
+    mutationFn: () => linkWhatsapp(organizationId),
+    invalidate: [settingsPrefix(organizationId)],
+  });
+  const unlink = useApiMutation({
+    mutationFn: () => unlinkWhatsapp(organizationId),
+    invalidate: [settingsPrefix(organizationId)],
+    successMessage: () => 'WhatsApp desvinculado',
   });
   const history = useQuery({
     queryKey: settingsKey(organizationId, 'whatsapp-notifications'),
@@ -100,6 +119,74 @@ export function WhatsappPanel() {
                 </p>
               ) : (
                 <>
+                  {s.state === 'qr' && s.qr ? (
+                    <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border p-4">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- data URL generada por el servicio */}
+                      <img
+                        src={s.qr}
+                        alt="Código QR para vincular WhatsApp"
+                        width={200}
+                        height={200}
+                        className="rounded bg-white"
+                      />
+                      <ol className="list-decimal space-y-1 pl-5 text-sm">
+                        <li>Abre WhatsApp en el celular de la tienda.</li>
+                        <li>
+                          Toca Ajustes → Dispositivos vinculados → Vincular un
+                          dispositivo.
+                        </li>
+                        <li>Escanea este código. Se renueva solo.</li>
+                      </ol>
+                    </div>
+                  ) : null}
+                  {s.state === 'stopped' || s.state === 'unreachable' ? (
+                    <div>
+                      <Button
+                        onClick={() => link.mutate()}
+                        disabled={link.isPending}
+                      >
+                        {link.isPending ? 'Preparando…' : 'Vincular WhatsApp'}
+                      </Button>
+                    </div>
+                  ) : null}
+                  {s.connected ? (
+                    <div className="flex flex-wrap items-center gap-3 text-sm">
+                      <span>
+                        Número vinculado: <strong>{s.phone ?? '—'}</strong>
+                      </span>
+                      {confirmUnlink ? (
+                        <>
+                          <span className="text-muted-foreground">
+                            ¿Desvincular? No se enviarán avisos hasta escanear
+                            otro QR.
+                          </span>
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              unlink.mutate();
+                              setConfirmUnlink(false);
+                            }}
+                            disabled={unlink.isPending}
+                          >
+                            Sí, desvincular
+                          </Button>
+                          <Button
+                            variant="outline"
+                            onClick={() => setConfirmUnlink(false)}
+                          >
+                            Cancelar
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          onClick={() => setConfirmUnlink(true)}
+                        >
+                          Desvincular
+                        </Button>
+                      )}
+                    </div>
+                  ) : null}
                   <ul className="text-sm">
                     <li>
                       Pedido en camino:{' '}
