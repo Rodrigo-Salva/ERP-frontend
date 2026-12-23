@@ -125,6 +125,8 @@ export interface WhatsappStatus {
   configured: boolean;
   connected: boolean;
   state: 'stopped' | 'connecting' | 'qr' | 'connected' | 'unreachable';
+  phone: string | null;
+  qr: string | null;
   usage: { sentToday: number; dailyLimit: number } | null;
   orderUpdates: boolean;
   debtReminders: boolean;
@@ -151,6 +153,10 @@ export interface WhatsappNotification {
 
 export const fetchWhatsappStatus = (o: string, signal?: AbortSignal) =>
   api.get<WhatsappStatus>(`${base(o)}/whatsapp/status`, { signal });
+export const linkWhatsapp = (o: string) =>
+  api.post<WhatsappStatus>(`${base(o)}/whatsapp/link`, { body: {} });
+export const unlinkWhatsapp = (o: string) =>
+  api.post<WhatsappStatus>(`${base(o)}/whatsapp/unlink`, { body: {} });
 export const fetchWhatsappNotifications = (o: string, signal?: AbortSignal) =>
   api.get<{ items: WhatsappNotification[] }>(
     `${base(o)}/whatsapp/notifications`,
