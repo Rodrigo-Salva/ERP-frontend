@@ -24,6 +24,7 @@ import {
   sheetKey,
 } from '../api';
 import type { AdjustmentKind, PayrollRow } from '../types';
+import { PayslipDialog } from './payslip-dialog';
 
 const KIND: Record<AdjustmentKind, string> = {
   BONUS: 'Bono',
@@ -43,6 +44,7 @@ export function SheetPanel() {
   const [month, setMonth] = useState(current);
   const [adjusting, setAdjusting] = useState<string | null>(null);
   const [paying, setPaying] = useState<PayrollRow | null>(null);
+  const [slip, setSlip] = useState<PayrollRow | null>(null);
   const query = useQuery({
     queryKey: sheetKey(organizationId, month),
     queryFn: ({ signal }) => fetchSheet(organizationId, month, signal),
@@ -118,6 +120,13 @@ export function SheetPanel() {
                           <Badge tone="success">Pagado</Badge>
                         </>
                       ) : null}
+                      {r.lateDays > 0 ? (
+                        <span className="block text-xs text-muted-foreground">
+                          {r.lateDays}{' '}
+                          {r.lateDays === 1 ? 'tardanza' : 'tardanzas'} ·{' '}
+                          {r.lateMinutes} min
+                        </span>
+                      ) : null}
                     </TD>
                     <TD numeric>{money(r.baseSalary)}</TD>
                     <TD numeric>
@@ -157,14 +166,24 @@ export function SheetPanel() {
                             </Button>
                           </>
                         ) : (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Ver ajustes de ${r.name}`}
-                            onClick={() => setAdjusting(r.employeeId)}
-                          >
-                            Detalle
-                          </Button>
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Ver ajustes de ${r.name}`}
+                              onClick={() => setAdjusting(r.employeeId)}
+                            >
+                              Detalle
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              aria-label={`Boleta de ${r.name}`}
+                              onClick={() => setSlip(r)}
+                            >
+                              Boleta
+                            </Button>
+                          </>
                         )}
                       </div>
                     </TD>
@@ -181,6 +200,7 @@ export function SheetPanel() {
         onClose={() => setAdjusting(null)}
       />
       <PayDialog row={paying} month={month} onClose={() => setPaying(null)} />
+      <PayslipDialog row={slip} month={month} onClose={() => setSlip(null)} />
     </div>
   );
 }
