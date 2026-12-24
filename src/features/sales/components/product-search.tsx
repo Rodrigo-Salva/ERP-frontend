@@ -12,7 +12,7 @@ import { searchVariants, variantSearchKey } from '../api';
 import { withLocalFallback } from '../offline-catalog';
 import { useVariantSearch } from '../hooks';
 import { saleOptions, type SaleOption } from '../types';
-import { CameraScanner } from './camera-scanner';
+import { CameraScanner } from '@/components/shared/camera-scanner';
 import { Favorites } from './favorites';
 
 interface ProductSearchProps {

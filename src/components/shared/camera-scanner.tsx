@@ -20,7 +20,14 @@ const detectorClass = () =>
 const supported = () =>
   Boolean(detectorClass()) && Boolean(navigator.mediaDevices?.getUserMedia);
 
-export function CameraScanner({ onCode }: { onCode: (code: string) => void }) {
+export function CameraScanner({
+  onCode,
+  label = 'Escanear con la cámara',
+}: {
+  onCode: (code: string) => void;
+  /** Texto del botón; en formularios apretados puede ser más corto. */
+  label?: string;
+}) {
   const available = useSyncExternalStore(
     () => () => {},
     supported,
@@ -31,7 +38,7 @@ export function CameraScanner({ onCode }: { onCode: (code: string) => void }) {
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}>
-        <Camera aria-hidden className="size-4" /> Escanear con la cámara
+        <Camera aria-hidden className="size-4" /> {label}
       </Button>
       <Dialog
         open={open}
