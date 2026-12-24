@@ -26,6 +26,7 @@ import {
 } from '../api';
 import type { Appointment, AppointmentStatus } from '../types';
 import { BookingDialog, RescheduleDialog } from './booking-dialog';
+import { ChargeDialog } from './charge-dialog';
 
 const STATUS: Record<AppointmentStatus, { label: string; tone: BadgeTone }> = {
   SCHEDULED: { label: 'Por confirmar', tone: 'warning' },
@@ -43,6 +44,7 @@ export function AgendaPanel() {
   const [booking, setBooking] = useState(false);
   const [moving, setMoving] = useState<Appointment | null>(null);
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
+  const [charging, setCharging] = useState<Appointment | null>(null);
 
   const params = {
     fromDay: day,
@@ -165,6 +167,12 @@ export function AgendaPanel() {
                     {a.professionalName}
                     {a.customerPhone ? ` · ${a.customerPhone}` : ''}
                   </p>
+                  {a.paidAt && a.paidAmount ? (
+                    <p className="text-xs font-medium text-green-700 dark:text-green-400">
+                      Cobrado {money(a.paidAmount)} · {a.paymentMethodName}
+                      {a.paymentReference ? ` (${a.paymentReference})` : ''}
+                    </p>
+                  ) : null}
                   {a.note ? (
                     <p className="text-xs text-muted-foreground">“{a.note}”</p>
                   ) : null}
@@ -175,6 +183,16 @@ export function AgendaPanel() {
                   ) : null}
                 </div>
                 <div className="flex flex-wrap gap-1">
+                  {!a.paidAt &&
+                  ['SCHEDULED', 'CONFIRMED', 'COMPLETED'].includes(a.status) ? (
+                    <Button
+                      size="sm"
+                      variant={a.status === 'COMPLETED' ? 'primary' : 'outline'}
+                      onClick={() => setCharging(a)}
+                    >
+                      Cobrar
+                    </Button>
+                  ) : null}
                   {a.status === 'SCHEDULED' ? (
                     <Button
                       size="sm"
@@ -237,6 +255,7 @@ export function AgendaPanel() {
         onClose={() => setBooking(false)}
       />
       <RescheduleDialog appointment={moving} onClose={() => setMoving(null)} />
+      <ChargeDialog appointment={charging} onClose={() => setCharging(null)} />
       <CancelDialog
         appointment={cancelling}
         onClose={() => setCancelling(null)}
