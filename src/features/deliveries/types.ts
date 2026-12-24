@@ -2,7 +2,7 @@ import type { Decimal } from '@/lib/api/types';
 
 export type DeliveryStage = 'PENDING' | 'ASSIGNED' | 'ON_THE_WAY';
 export type DeliveryEventKind =
-  'ASSIGNED' | 'ON_THE_WAY' | 'FAILED' | 'DELIVERED';
+  'ASSIGNED' | 'ON_THE_WAY' | 'FAILED' | 'DELIVERED' | 'CANCELLED';
 
 export interface Courier {
   id: string;

@@ -49,6 +49,8 @@ export function SheetPanel() {
     queryKey: sheetKey(organizationId, month),
     queryFn: ({ signal }) => fetchSheet(organizationId, month, signal),
   });
+  // Al pagar se congelan faltas y ajustes: solo se paga un mes que ya terminó.
+  const ended = month < current;
   const adjustingRow = query.data?.items.find(
     (r) => r.employeeId === adjusting,
   );
@@ -82,6 +84,12 @@ export function SheetPanel() {
           </p>
         ) : null}
       </div>
+      {!ended ? (
+        <p className="text-sm text-muted-foreground">
+          Este mes todavía no termina: el sueldo se paga cuando acabe, para que
+          cuenten todas las faltas.
+        </p>
+      ) : null}
       <QueryState
         query={query}
         isEmpty={(d) => d.items.length === 0}
@@ -159,7 +167,7 @@ export function SheetPanel() {
                             <Button
                               size="sm"
                               aria-label={`Pagar a ${r.name}`}
-                              disabled={negative}
+                              disabled={negative || !ended}
                               onClick={() => setPaying(r)}
                             >
                               Pagar

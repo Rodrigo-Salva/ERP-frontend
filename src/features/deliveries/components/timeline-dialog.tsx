@@ -12,6 +12,7 @@ const LABEL: Record<DeliveryEventKind, string> = {
   ON_THE_WAY: 'Salió en camino',
   FAILED: 'No se pudo entregar',
   DELIVERED: 'Entregado',
+  CANCELLED: 'Pedido cancelado',
 };
 
 export function TimelineDialog({
