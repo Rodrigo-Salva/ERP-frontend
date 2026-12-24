@@ -35,6 +35,15 @@ const schema = z.object({
   phone: optionalText(40),
   branchId: z.string().min(1, 'Elige la sede'),
   baseSalary: moneySchema,
+  shiftStart: z
+    .string()
+    .trim()
+    .regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/, 'Usa HH:MM (24 h)'),
+  lateToleranceMin: z
+    .string()
+    .trim()
+    .regex(/^\d{1,3}$/, 'Ingresa los minutos (0 a 120)')
+    .refine((v) => Number(v) <= 120, 'Máximo 120 minutos'),
 });
 type Values = z.input<typeof schema>;
 
@@ -160,6 +169,8 @@ function EmployeeDialog({
       phone: '',
       branchId: '',
       baseSalary: '',
+      shiftStart: '',
+      lateToleranceMin: '5',
     },
   });
   const errors = form.formState.errors;
@@ -173,6 +184,8 @@ function EmployeeDialog({
       phone: employee?.phone ?? '',
       branchId: employee?.branchId ?? onlyBranch,
       baseSalary: employee ? String(Number(employee.baseSalary)) : '',
+      shiftStart: employee?.shiftStart ?? '',
+      lateToleranceMin: String(employee?.lateToleranceMin ?? 5),
     });
   }, [editing, employee, onlyBranch, form]);
 
@@ -184,6 +197,8 @@ function EmployeeDialog({
         position: v.position ?? null,
         phone: v.phone ?? null,
         baseSalary: v.baseSalary,
+        shiftStart: v.shiftStart || null,
+        lateToleranceMin: Number(v.lateToleranceMin),
       };
       // La sede no se cambia al editar.
       return saveEmployee(
@@ -237,6 +252,30 @@ function EmployeeDialog({
           {...form.register('baseSalary')}
         />
       </FormField>
+      <div className="grid grid-cols-2 gap-3">
+        <FormField
+          id="e-shift"
+          label="Hora de entrada (HH:MM)"
+          error={errors.shiftStart?.message}
+        >
+          <Input
+            id="e-shift"
+            placeholder="Opcional, p. ej. 08:00"
+            {...form.register('shiftStart')}
+          />
+        </FormField>
+        <FormField
+          id="e-tolerance"
+          label="Tolerancia (minutos)"
+          error={errors.lateToleranceMin?.message}
+        >
+          <Input
+            id="e-tolerance"
+            inputMode="numeric"
+            {...form.register('lateToleranceMin')}
+          />
+        </FormField>
+      </div>
     </FormDialog>
   );
 }

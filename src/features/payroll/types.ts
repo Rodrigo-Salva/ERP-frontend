@@ -10,6 +10,9 @@ export interface Employee {
   phone: string | null;
   position: string | null;
   baseSalary: Decimal;
+  /** Hora de entrada del turno (HH:MM); sin ella no se miden tardanzas. */
+  shiftStart: string | null;
+  lateToleranceMin: number;
   archivedAt: string | null;
 }
 
@@ -19,6 +22,7 @@ export interface AttendanceRecord {
   status: AttendanceStatus;
   checkIn: string | null;
   checkOut: string | null;
+  lateMinutes: number;
   note: string | null;
 }
 
@@ -44,6 +48,8 @@ export interface PayrollRow {
   absentDays: number;
   justifiedDays: number;
   presentDays: number;
+  lateDays: number;
+  lateMinutes: number;
   absenceDiscount: Decimal;
   bonuses: Decimal;
   advances: Decimal;

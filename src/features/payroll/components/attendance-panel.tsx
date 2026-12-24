@@ -137,7 +137,12 @@ export function AttendancePanel() {
                       </Badge>
                     ) : (
                       <Badge>Sin anotar</Badge>
-                    )}
+                    )}{' '}
+                    {row.record && row.record.lateMinutes > 0 ? (
+                      <Badge tone="warning">
+                        Tardó {row.record.lateMinutes} min
+                      </Badge>
+                    ) : null}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {row.position ?? ''}
