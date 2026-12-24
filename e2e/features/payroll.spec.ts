@@ -52,8 +52,36 @@ test('lleva la asistencia, calcula el sueldo del mes y lo paga como gasto', asyn
   await row.getByRole('button', { name: /Faltó de/ }).click();
   await expect(row).toContainText('Faltó');
 
-  // --- Sueldos del mes: 1 falta = 3000/30 = 100 de descuento ---
+  // --- Mes en curso: se ven las cifras, pero no se paga hasta que termine ---
   await page.getByRole('tab', { name: 'Sueldos' }).click();
+  await expect(page.getByText(/todavía no termina/)).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /Pagar a Rosa/ }),
+  ).toBeDisabled();
+
+  // --- Mes anterior (con una falta anotada por API): 3000/30 = 100 de descuento ---
+  const lima = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Lima',
+  }).format(new Date());
+  const [y, m] = lima.split('-').map(Number) as [number, number];
+  const previous =
+    m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+  const employees = (await (
+    await page.request.get(`/api/bff/organizations/${org}/employees`)
+  ).json()) as { items: Array<{ id: string }> };
+  const marked = await page.request.post(
+    `/api/bff/organizations/${org}/attendance/mark`,
+    {
+      headers: { Origin: 'http://localhost:5174' },
+      data: {
+        employeeId: employees.items[0]!.id,
+        day: `${previous}-03`,
+        status: 'ABSENT',
+      },
+    },
+  );
+  expect(marked.ok(), await marked.text()).toBe(true);
+  await page.getByRole('button', { name: 'Mes anterior' }).click();
   const sheet = page.getByRole('row').filter({ hasText: 'Rosa Quispe' });
   await expect(sheet).toContainText('1 · ');
   await expect(sheet).toContainText(/2[.,]?900[.,]00/);
