@@ -33,6 +33,9 @@ test('lleva la asistencia, calcula el sueldo del mes y lo paga como gasto', asyn
   await page.getByLabel('Nombre').fill('Rosa Quispe');
   await page.getByLabel('Cargo').fill('Panadera');
   await page.getByLabel('Sueldo mensual').fill('3000.00');
+  // Turno desde las 00:00 sin tolerancia: cualquier entrada de hoy cuenta como tardanza.
+  await page.getByLabel('Hora de entrada (HH:MM)').fill('00:00');
+  await page.getByLabel('Tolerancia (minutos)').fill('0');
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByRole('cell', { name: /Rosa Quispe/ })).toBeVisible();
 
@@ -43,6 +46,7 @@ test('lleva la asistencia, calcula el sueldo del mes y lo paga como gasto', asyn
   await row.getByRole('button', { name: /Marcar entrada/ }).click();
   await expect(row).toContainText('Presente');
   await expect(row).toContainText('Entrada');
+  await expect(row).toContainText(/Tardó \d+ min/);
   await row.getByRole('button', { name: /Marcar salida/ }).click();
   await expect(row).toContainText('Salida');
   await row.getByRole('button', { name: /Faltó de/ }).click();
@@ -72,6 +76,16 @@ test('lleva la asistencia, calcula el sueldo del mes y lo paga como gasto', asyn
   await expect(sheet.getByRole('button', { name: /Pagar a Rosa/ })).toHaveCount(
     0,
   );
+
+  // --- Boleta de pago ---
+  await sheet.getByRole('button', { name: /Boleta de Rosa/ }).click();
+  const slip = page.getByRole('dialog', { name: 'Boleta de pago' });
+  await expect(slip.getByText('Neto pagado')).toBeVisible();
+  await expect(slip).toContainText('Faltas (1 día)');
+  await expect(slip).toContainText('Bono');
+  await expect(slip).toContainText(/2[.,]?950[.,]00/);
+  await expect(slip.getByRole('button', { name: 'Imprimir' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // --- Quedó como gasto ---
   await page.goto(`/${org}/expenses`);
