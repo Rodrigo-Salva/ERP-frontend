@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useOrganization } from '@/components/providers/organization-context';
+import { CameraScanner } from '@/components/shared/camera-scanner';
 import { FormDialog } from '@/components/ui/overlays/form-dialog';
 import { FormField } from '@/components/ui/forms/form-field';
 import { Input } from '@/components/ui/forms/input';
@@ -147,11 +148,22 @@ export function ProductFormDialog({
           label="Código de barras"
           error={errors.barcode?.message}
         >
-          <Input
-            id="barcode"
-            inputMode="numeric"
-            {...form.register('barcode')}
-          />
+          <div className="flex items-center gap-2">
+            <Input
+              id="barcode"
+              inputMode="numeric"
+              {...form.register('barcode')}
+            />
+            <CameraScanner
+              label="Escanear"
+              onCode={(code) =>
+                form.setValue('barcode', code, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+            />
+          </div>
         </FormField>
         <FormField id="unitId" label="Unidad" error={errors.unitId?.message}>
           <Select id="unitId" disabled={editing} {...form.register('unitId')}>
