@@ -125,4 +125,65 @@ test('agenda una cita, bloquea su horario y la lleva de confirmada a cancelada',
   await expect(cancel).toBeHidden();
   await expect(row).toContainText('Cancelada');
   await expect(row).toContainText('Motivo: Se enfermó');
+
+  // --- Cobrar otra cita en efectivo: sin caja abierta avisa; con caja, entra el dinero ---
+  await page.getByRole('button', { name: 'Nueva cita' }).click();
+  const third = page.getByRole('dialog', { name: 'Nueva cita' });
+  await third.getByRole('combobox', { name: 'Cliente' }).click();
+  await page.getByRole('option', { name: 'Carla Mendoza' }).click();
+  await third.getByRole('combobox', { name: 'Servicio' }).click();
+  await page.getByRole('option', { name: /Corte de cabello/ }).click();
+  await third.getByRole('combobox', { name: 'Profesional' }).click();
+  await page.getByRole('option', { name: 'Lucía Torres' }).click();
+  await third
+    .getByRole('radiogroup', { name: 'Horarios libres' })
+    .getByRole('radio', { name: '12:00' })
+    .click();
+  await third.getByRole('button', { name: 'Agendar' }).click();
+  await expect(third).toBeHidden();
+  const paying = page
+    .getByRole('listitem')
+    .filter({ hasText: '12:00 – 12:30' });
+  await paying.getByRole('button', { name: 'Cobrar' }).click();
+  const charge = page.getByRole('dialog', { name: 'Cobrar cita' });
+  await expect(charge.getByText(/abre primero una caja/)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  const registers = await page.request.get(
+    `/api/bff/organizations/${org}/cash-registers`,
+  );
+  const register = (
+    (await registers.json()) as { items: Array<{ id: string }> }
+  ).items[0]!;
+  const opened = await page.request.post(
+    `/api/bff/organizations/${org}/cash-sessions`,
+    {
+      headers: {
+        Origin: 'http://localhost:5174',
+        'Idempotency-Key': `e2e-citas-${unique}`,
+      },
+      data: { cashRegisterId: register.id, opening: '0.00' },
+    },
+  );
+  expect(opened.ok(), await opened.text()).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: 'Día siguiente' }).click();
+  await paying.getByRole('button', { name: 'Cobrar' }).click();
+  await expect(charge.getByLabel('Monto')).toHaveValue('40');
+  await charge.getByRole('button', { name: 'Cobrar' }).click();
+  await expect(charge).toBeHidden();
+  await expect(paying).toContainText('Atendida');
+  await expect(paying).toContainText(/Cobrado S\/\s?40[.,]00 · Efectivo/);
+  await expect(paying.getByRole('button', { name: 'Cobrar' })).toHaveCount(0);
+
+  // El efectivo quedó en la caja.
+  const session = (await (
+    await page.request.get(`/api/bff/organizations/${org}/cash-sessions`)
+  ).json()) as { items: Array<{ id: string }> };
+  const detail = (await (
+    await page.request.get(
+      `/api/bff/organizations/${org}/cash-sessions/${session.items[0]!.id}`,
+    )
+  ).json()) as { currentExpected: string };
+  expect(Number(detail.currentExpected)).toBe(40);
 });
