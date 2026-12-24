@@ -128,6 +128,22 @@ export const moveAppointment = (
     body: {},
   });
 
+export const chargeAppointment = (
+  o: string,
+  id: string,
+  body: {
+    methodId: string;
+    amount?: string;
+    reference?: string;
+    cashSessionId?: string;
+  },
+  idempotencyKey: string,
+) =>
+  api.post<Appointment>(`${base(o)}/appointments/${id}/charge`, {
+    body,
+    idempotencyKey,
+  });
+
 export const cancelAppointment = (o: string, id: string, reason?: string) =>
   api.post<Appointment>(`${base(o)}/appointments/${id}/cancel`, {
     body: reason ? { reason } : {},

@@ -26,6 +26,7 @@ export interface Professional {
 
 export interface Appointment {
   id: string;
+  branchId: string;
   status: AppointmentStatus;
   startsAt: string;
   endsAt: string;
@@ -39,6 +40,11 @@ export interface Appointment {
   price: Decimal;
   note: string | null;
   cancelReason: string | null;
+  /** Cobro: nulos mientras la cita no se haya cobrado. */
+  paidAt: string | null;
+  paidAmount: Decimal | null;
+  paymentMethodName: string | null;
+  paymentReference: string | null;
 }
 
 export interface Slot {
