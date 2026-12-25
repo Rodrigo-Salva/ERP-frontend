@@ -18,6 +18,7 @@ import { Select } from '@/components/ui/forms/select';
 import { FormDialog } from '@/components/ui/overlays/form-dialog';
 import { api } from '@/lib/api/client';
 import { useApiMutation } from '@/lib/hooks/use-api-mutation';
+import { useIdempotency } from '@/lib/hooks/use-idempotency';
 import { formatQuantity } from '@/lib/money';
 import { useWarehouses } from '@/lib/queries/reference';
 import { quantity as quantitySchema } from '@/lib/schemas/common';
@@ -40,6 +41,7 @@ export function ExpiryPanel({ branchId }: { branchId?: string }) {
   const { organizationId, locale, isManager } = useOrganization();
   const [days, setDays] = useState('30');
   const [adding, setAdding] = useState(false);
+  const [writingOff, setWritingOff] = useState<Expiring | null>(null);
   const base = `/organizations/${organizationId}/inventory`;
   const query = useQuery({
     queryKey: inventoryKey(organizationId, 'expiring', { days, branchId }),
@@ -79,7 +81,8 @@ export function ExpiryPanel({ branchId }: { branchId?: string }) {
       </div>
       <p className="text-sm text-muted-foreground">
         Las cantidades se calculan suponiendo que vendes primero lo que vence
-        antes. Si botas mercadería, regístralo con un ajuste de inventario.
+        antes. Cuando botes lo vencido, dalo de baja aquí: sale del inventario
+        como merma y cuenta en tus pérdidas del mes.
       </p>
       <QueryState
         query={query}
@@ -123,13 +126,24 @@ export function ExpiryPanel({ branchId }: { branchId?: string }) {
                       <TD numeric>{formatQuantity(item.quantity, locale)}</TD>
                       {isManager ? (
                         <TD>
-                          <Button
-                            variant="outline"
-                            onClick={() => dismiss.mutate(item.id)}
-                            disabled={dismiss.isPending}
-                          >
-                            Ya no avisar
-                          </Button>
+                          <div className="flex flex-wrap gap-1">
+                            <Button
+                              variant={item.expired ? 'primary' : 'outline'}
+                              size="sm"
+                              aria-label={`Dar de baja ${item.name}`}
+                              onClick={() => setWritingOff(item)}
+                            >
+                              Dar de baja
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => dismiss.mutate(item.id)}
+                              disabled={dismiss.isPending}
+                            >
+                              Ya no avisar
+                            </Button>
+                          </div>
                         </TD>
                       ) : null}
                     </TR>
@@ -141,7 +155,69 @@ export function ExpiryPanel({ branchId }: { branchId?: string }) {
         )}
       </QueryState>
       {adding ? <AddExpiryDialog onClose={() => setAdding(false)} /> : null}
+      {writingOff ? (
+        <WriteOffDialog
+          key={writingOff.id}
+          item={writingOff}
+          onClose={() => setWritingOff(null)}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/** Saca del inventario lo que queda de un lote y lo anota como merma por vencimiento. */
+function WriteOffDialog({
+  item,
+  onClose,
+}: {
+  item: Expiring;
+  onClose: () => void;
+}) {
+  const { organizationId, locale } = useOrganization();
+  const idem = useIdempotency();
+  const [reason, setReason] = useState('');
+  const reasonOk = reason.trim() === '' || reason.trim().length >= 3;
+  const mutation = useApiMutation({
+    mutationFn: () => {
+      const body = reason.trim() ? { reason: reason.trim() } : {};
+      return api.post<unknown>(
+        `/organizations/${organizationId}/inventory/expiry/${item.id}/write-off`,
+        { body, idempotencyKey: idem.keyFor(body) },
+      );
+    },
+    invalidate: [inventoryPrefix(organizationId)],
+    successMessage: 'Lote dado de baja',
+    onSuccess: () => {
+      idem.renew();
+      onClose();
+    },
+  });
+  return (
+    <FormDialog
+      open
+      onClose={onClose}
+      title="Dar de baja por vencimiento"
+      description={`${item.name} · ${formatQuantity(item.quantity, locale)} unidades del lote que vence el ${shortDate(item.expiresOn)}. Saldrán del inventario como merma.`}
+      submitLabel="Dar de baja"
+      pending={mutation.isPending}
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault();
+        if (reasonOk) mutation.mutate(undefined);
+      }}
+    >
+      <FormField
+        id="writeoff-note"
+        label="Nota (opcional)"
+        error={reasonOk ? undefined : 'Escribe al menos 3 letras'}
+      >
+        <Input
+          id="writeoff-note"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </FormField>
+    </FormDialog>
   );
 }
 
