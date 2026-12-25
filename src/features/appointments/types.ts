@@ -45,6 +45,11 @@ export interface Appointment {
   paidAmount: Decimal | null;
   paymentMethodName: string | null;
   paymentReference: string | null;
+  /** Recibo de la venta que generó el cobro; nulo si se cobró antes de existir las ventas de servicios. */
+  saleId: string | null;
+  folio: string | null;
+  /** La venta se anuló o se devolvió completa. */
+  refunded: boolean;
 }
 
 export interface Slot {

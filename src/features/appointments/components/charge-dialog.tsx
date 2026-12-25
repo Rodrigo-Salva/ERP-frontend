@@ -14,7 +14,7 @@ import { money as moneySchema } from '@/lib/schemas/common';
 import { appointmentsPrefix, chargeAppointment } from '../api';
 import type { Appointment } from '../types';
 
-/** Cobra una cita: el efectivo entra a la caja abierta; Yape, tarjeta, etc. solo quedan anotados. */
+/** Cobra una cita como una venta real: queda con recibo en una caja abierta y se puede anular como cualquier venta. */
 export function ChargeDialog({
   appointment,
   onClose,
@@ -43,7 +43,8 @@ function ChargeForm({
   const sessions = useOpenCashSessions(organizationId);
   const idem = useIdempotency();
   const [methodChoice, setMethodChoice] = useState('');
-  const [amount, setAmount] = useState(() => String(Number(a.price)));
+  const [amount, setAmount] = useState('');
+  const [discount, setDiscount] = useState('');
   const [reference, setReference] = useState('');
   const [sessionChoice, setSessionChoice] = useState('');
 
@@ -53,21 +54,34 @@ function ChargeForm({
     (s) => s.branchId === a.branchId,
   );
   const sessionId = sessionChoice || branchSessions[0]?.id || '';
-  const needsCash = method?.isCash === true;
+  // El monto recibido es opcional: por omisión se cobra el total de la venta.
   const amountOk =
-    moneySchema.safeParse(amount).success && /[1-9]/.test(amount);
+    amount === '' ||
+    (moneySchema.safeParse(amount).success && /[1-9]/.test(amount));
+  const discountNumber = Number(discount);
+  const discountOk =
+    discount === '' ||
+    (/^\d{1,3}(\.\d{1,2})?$/.test(discount) &&
+      discountNumber >= 0 &&
+      discountNumber <= 100);
   const referenceOk =
     !method?.requiresReference || reference.trim().length >= 3;
-  const noCash = needsCash && !sessionId;
-  const ready = Boolean(method) && amountOk && referenceOk && !noCash;
+  const noSession = !sessionId;
+  const ready =
+    Boolean(method) && amountOk && discountOk && referenceOk && !noSession;
+  const estimated = (
+    Number(a.price) *
+    (1 - (discountOk && discount !== '' ? discountNumber : 0) / 100)
+  ).toFixed(2);
 
   const mutation = useApiMutation({
     mutationFn: () => {
       const body = {
         methodId: method!.id,
-        amount: amount.trim(),
+        cashSessionId: sessionId,
+        ...(amount.trim() ? { amount: amount.trim() } : {}),
+        ...(discount.trim() ? { discountRate: discount.trim() } : {}),
         ...(method!.requiresReference ? { reference: reference.trim() } : {}),
-        ...(needsCash ? { cashSessionId: sessionId } : {}),
       };
       return chargeAppointment(organizationId, a.id, body, idem.keyFor(body));
     },
@@ -109,11 +123,25 @@ function ChargeForm({
         </Select>
       </FormField>
       <FormField
+        id="charge-discount"
+        label="Descuento (%)"
+        error={discountOk ? undefined : 'Ingresa un porcentaje de 0 a 100'}
+      >
+        <Input
+          id="charge-discount"
+          inputMode="decimal"
+          value={discount}
+          onChange={(e) => setDiscount(e.target.value)}
+        />
+      </FormField>
+      <p className="-mt-2 text-xs text-muted-foreground">
+        Opcional. Si superas el límite de descuento de la tienda, el cobro se
+        rechaza.
+      </p>
+      <FormField
         id="charge-amount"
-        label="Monto"
-        error={
-          amount !== '' && !amountOk ? 'Ingresa un monto válido' : undefined
-        }
+        label="Monto recibido"
+        error={amountOk ? undefined : 'Ingresa un monto válido'}
       >
         <Input
           id="charge-amount"
@@ -122,6 +150,10 @@ function ChargeForm({
           onChange={(e) => setAmount(e.target.value)}
         />
       </FormField>
+      <p className="-mt-2 text-xs text-muted-foreground">
+        Opcional. Por omisión se cobra el total ({money(estimated)} antes de
+        impuestos); en efectivo, si recibes más, se calcula el vuelto.
+      </p>
       {method?.requiresReference ? (
         <FormField id="charge-ref" label="Número de operación">
           <Input
@@ -131,26 +163,24 @@ function ChargeForm({
           />
         </FormField>
       ) : null}
-      {needsCash ? (
-        noCash ? (
-          <p role="status" className="text-sm text-danger">
-            Para cobrar en efectivo, abre primero una caja en esta sucursal.
-          </p>
-        ) : branchSessions.length > 1 ? (
-          <FormField id="charge-session" label="Caja que recibe">
-            <Select
-              id="charge-session"
-              value={sessionId}
-              onChange={(e) => setSessionChoice(e.target.value)}
-            >
-              {branchSessions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  Abierta el {dateTime(s.createdAt)}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-        ) : null
+      {noSession ? (
+        <p role="status" className="text-sm text-danger">
+          Para cobrar, abre primero una caja en esta sucursal.
+        </p>
+      ) : branchSessions.length > 1 ? (
+        <FormField id="charge-session" label="Caja que recibe">
+          <Select
+            id="charge-session"
+            value={sessionId}
+            onChange={(e) => setSessionChoice(e.target.value)}
+          >
+            {branchSessions.map((s) => (
+              <option key={s.id} value={s.id}>
+                Abierta el {dateTime(s.createdAt)}
+              </option>
+            ))}
+          </Select>
+        </FormField>
       ) : null}
     </FormDialog>
   );

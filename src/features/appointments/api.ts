@@ -134,8 +134,9 @@ export const chargeAppointment = (
   body: {
     methodId: string;
     amount?: string;
+    discountRate?: string;
     reference?: string;
-    cashSessionId?: string;
+    cashSessionId: string;
   },
   idempotencyKey: string,
 ) =>
@@ -163,3 +164,17 @@ export const remindAppointments = (o: string, day: string) =>
     `${base(o)}/appointments/reminders`,
     { body: { day } },
   );
+
+/** Citas de un rango de días en Excel o CSV, vía BFF. */
+export const appointmentsExportUrl = (
+  o: string,
+  range: { fromDay: string; toDay: string; professionalId?: string },
+  format: 'csv' | 'xlsx',
+) => {
+  const params = new URLSearchParams({
+    fromDay: range.fromDay,
+    toDay: range.toDay,
+  });
+  if (range.professionalId) params.set('professionalId', range.professionalId);
+  return `/api/bff${base(o)}/appointments-report/${format}?${params}`;
+};

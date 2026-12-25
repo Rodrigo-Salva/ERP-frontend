@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useOrganization } from '@/components/providers/organization-context';
 import { Badge, type BadgeTone } from '@/components/ui/data/badge';
+import { ExportLinks } from '@/components/shared/export-links';
 import { Button } from '@/components/ui/button';
 import { EmptyBlock, QueryState } from '@/components/ui/data/query-state';
 import { DatePicker } from '@/components/ui/forms/date-picker';
@@ -12,9 +13,10 @@ import { Select } from '@/components/ui/forms/select';
 import { Textarea } from '@/components/ui/forms/textarea';
 import { FormDialog } from '@/components/ui/overlays/form-dialog';
 import { useApiMutation } from '@/lib/hooks/use-api-mutation';
-import { addDays, todayIn } from '@/lib/dates';
+import { addDays, monthLabel, todayIn } from '@/lib/dates';
 import {
   agendaKey,
+  appointmentsExportUrl,
   appointmentsPrefix,
   cancelAppointment,
   fetchAgenda,
@@ -49,6 +51,15 @@ export function AgendaPanel() {
   const params = {
     fromDay: day,
     toDay: day,
+    professionalId: professionalId || undefined,
+  };
+  /** El Excel y el CSV traen todo el mes del día que se está viendo. */
+  const month = {
+    fromDay: `${day.slice(0, 7)}-01`,
+    toDay: addDays(
+      `${addDays(`${day.slice(0, 7)}-01`, 31).slice(0, 7)}-01`,
+      -1,
+    ),
     professionalId: professionalId || undefined,
   };
   const agenda = useQuery({
@@ -123,7 +134,12 @@ export function AgendaPanel() {
             </option>
           ))}
         </Select>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex flex-wrap gap-2">
+          <ExportLinks
+            label={`Citas de ${monthLabel(day)}`}
+            xlsx={appointmentsExportUrl(organizationId, month, 'xlsx')}
+            csv={appointmentsExportUrl(organizationId, month, 'csv')}
+          />
           <Button
             variant="outline"
             disabled={remind.isPending}
@@ -171,6 +187,12 @@ export function AgendaPanel() {
                     <p className="text-xs font-medium text-green-700 dark:text-green-400">
                       Cobrado {money(a.paidAmount)} · {a.paymentMethodName}
                       {a.paymentReference ? ` (${a.paymentReference})` : ''}
+                      {a.folio ? ` · Recibo ${a.folio}` : ''}
+                      {a.refunded ? (
+                        <Badge tone="danger" className="ml-2">
+                          Devuelta
+                        </Badge>
+                      ) : null}
                     </p>
                   ) : null}
                   {a.note ? (
