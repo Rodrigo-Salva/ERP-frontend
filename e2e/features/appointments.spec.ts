@@ -169,11 +169,13 @@ test('agenda una cita, bloquea su horario y la lleva de confirmada a cancelada',
   await page.reload();
   await page.getByRole('button', { name: 'Día siguiente' }).click();
   await paying.getByRole('button', { name: 'Cobrar' }).click();
-  await expect(charge.getByLabel('Monto')).toHaveValue('40');
+  await expect(charge.getByLabel('Monto recibido')).toHaveValue('');
+  await expect(charge.getByLabel('Descuento (%)')).toHaveValue('');
   await charge.getByRole('button', { name: 'Cobrar' }).click();
   await expect(charge).toBeHidden();
   await expect(paying).toContainText('Atendida');
   await expect(paying).toContainText(/Cobrado S\/\s?40[.,]00 · Efectivo/);
+  await expect(paying).toContainText(/Recibo [A-Z0-9-]+-\d{8}/);
   await expect(paying.getByRole('button', { name: 'Cobrar' })).toHaveCount(0);
 
   // El efectivo quedó en la caja.
@@ -186,4 +188,42 @@ test('agenda una cita, bloquea su horario y la lleva de confirmada a cancelada',
     )
   ).json()) as { currentExpected: string };
   expect(Number(detail.currentExpected)).toBe(40);
+
+  // Cobrar generó una venta real, con el servicio como línea.
+  const sales = (await (
+    await page.request.get(`/api/bff/organizations/${org}/sales`)
+  ).json()) as {
+    items: Array<{
+      status: string;
+      total: string;
+      lines: Array<{ name: string }>;
+    }>;
+  };
+  expect(sales.items).toHaveLength(1);
+  expect(sales.items[0]).toMatchObject({ status: 'CONFIRMED', total: '40' });
+  expect(sales.items[0]!.lines[0]!.name).toBe('Corte de cabello');
+
+  // El mes de la agenda se baja en Excel y en CSV.
+  const csvLink = page.getByRole('link', { name: /^Citas de .* en CSV$/ });
+  const exported = await page.request.get(
+    (await csvLink.getAttribute('href'))!,
+  );
+  expect(exported.ok()).toBe(true);
+  expect(await exported.text()).toContain('Carla Mendoza');
+  const excelLink = page.getByRole('link', { name: /^Citas de .* en Excel$/ });
+  const sheet = await page.request.get((await excelLink.getAttribute('href'))!);
+  expect(sheet.headers()['content-type']).toContain('spreadsheetml');
+
+  // El panel de inicio resume lo operativo del día y lleva a cada pantalla.
+  await page.goto(`/${org}/dashboard`);
+  const today = page.getByRole('region', { name: 'Hoy en tu negocio' });
+  await expect(today).toBeVisible();
+  await expect(today).toContainText('Citas por atender');
+  await expect(today).toContainText('Pedidos por asignar');
+  await expect(today).toContainText('Asistencia de hoy');
+  await expect(today).toContainText('Producción de hoy');
+  await today.getByRole('link', { name: /Citas por atender/ }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Citas', level: 1 }),
+  ).toBeVisible();
 });
