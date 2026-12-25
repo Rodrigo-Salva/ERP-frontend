@@ -1,6 +1,11 @@
 import { api, newIdempotencyKey } from '@/lib/api/client';
 import type { ListParams, Page } from '@/lib/api/types';
-import type { PurchaseOrder, Supplier, SupplierAccount } from './types';
+import type {
+  Payables,
+  PurchaseOrder,
+  Supplier,
+  SupplierAccount,
+} from './types';
 
 const base = (o: string) => `/organizations/${o}`;
 
@@ -26,6 +31,7 @@ export interface SupplierBody {
   email?: string | null;
   phone?: string | null;
   address?: string | null;
+  paymentTermDays?: number;
   archived?: boolean;
 }
 
@@ -33,6 +39,9 @@ export const saveSupplier = (o: string, body: SupplierBody, id?: string) =>
   id
     ? api.patch<Supplier>(`${base(o)}/suppliers/${id}`, { body })
     : api.post<Supplier>(`${base(o)}/suppliers`, { body });
+
+export const fetchPayables = (o: string, signal?: AbortSignal) =>
+  api.get<Payables>(`${base(o)}/suppliers/payables`, { signal });
 
 export const fetchSupplierAccount = (
   o: string,
@@ -117,6 +126,8 @@ export const receiveOrder = (
   id: string,
   body: {
     credit?: boolean;
+    /** Fecha límite de pago; si falta, el plazo del proveedor. */
+    dueOn?: string;
     lines: Array<{
       lineId: string;
       quantity: string;

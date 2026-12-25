@@ -6,6 +6,8 @@ export interface Supplier {
   email: string | null;
   phone: string | null;
   address: string | null;
+  /** Días de plazo para pagar lo que se compra al crédito. */
+  paymentTermDays: number;
   archivedAt: string | null;
   /** Lo que la tienda le debe. */
   balance: Decimal;
@@ -13,12 +15,18 @@ export interface Supplier {
 
 export interface SupplierAccount {
   balance: Decimal;
+  /** Lo que ya pasó su fecha de pago. */
+  overdue: Decimal;
+  nextDueOn: string | null;
+  oldestDueOn: string | null;
   entries: Array<{
     id: string;
     kind: 'PURCHASE' | 'PAYMENT' | 'VOID' | 'RETURN';
     at: string;
     detail: string;
     amount: Decimal;
+    /** Fecha límite de pago de una compra al crédito. */
+    dueOn?: string;
     fromCash: boolean;
     voided: boolean;
   }>;
@@ -59,3 +67,19 @@ export const PURCHASE_LABELS: Record<PurchaseStatus, string> = {
   RECEIVED: 'Recibida',
   CANCELLED: 'Cancelada',
 };
+
+export interface Payables {
+  today: string;
+  total: Decimal;
+  overdue: Decimal;
+  items: Array<{
+    id: string;
+    name: string;
+    phone: string | null;
+    paymentTermDays: number;
+    balance: Decimal;
+    overdue: Decimal;
+    nextDueOn: string | null;
+    oldestDueOn: string | null;
+  }>;
+}
