@@ -40,6 +40,7 @@ const schema = z.object({
     .regex(/^(\d{1,12}(\.\d{1,4})?)?$/, 'Un número')
     .refine((v) => v === '' || Number(v) > 0, 'Debe ser mayor que 0'),
   allowNegativeStock: z.boolean(),
+  blockExpiredSales: z.boolean(),
   whatsappOrderUpdates: z.boolean(),
   whatsappDebtReminders: z.boolean(),
   whatsappReceipts: z.boolean(),
@@ -96,6 +97,7 @@ function Form({ initial }: { initial: OrganizationSettings }) {
       loyaltyRate: String(Number(initial.loyaltyRate ?? 0)),
       dailyGoal: initial.dailyGoal ? String(Number(initial.dailyGoal)) : '',
       allowNegativeStock: initial.allowNegativeStock,
+      blockExpiredSales: initial.blockExpiredSales,
       whatsappOrderUpdates: initial.whatsappOrderUpdates,
       whatsappDebtReminders: initial.whatsappDebtReminders,
       whatsappReceipts: initial.whatsappReceipts,
@@ -248,6 +250,11 @@ function Form({ initial }: { initial: OrganizationSettings }) {
           <input type="checkbox" {...form.register('allowNegativeStock')} />
           Permitir stock negativo (además exige el permiso individual del
           usuario)
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" {...form.register('blockExpiredSales')} />
+          No vender un artículo que tenga unidades vencidas (hay que darlas de
+          baja antes)
         </label>
       </Card>
 

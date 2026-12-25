@@ -13,6 +13,7 @@ export interface OrganizationSettings {
   loyaltyRate: Decimal;
   dailyGoal: Decimal | null;
   allowNegativeStock: boolean;
+  blockExpiredSales: boolean;
   receiptPrefix: string;
   /** Dirección del catálogo público; vacío = catálogo apagado. */
   catalogSlug: string | null;
