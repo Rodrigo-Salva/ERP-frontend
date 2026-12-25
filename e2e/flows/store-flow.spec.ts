@@ -374,11 +374,16 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   await packOrder.getByRole('button', { name: 'Enviar' }).click();
   await page.getByRole('button', { name: 'Recibir' }).click();
   await page.getByLabel(/Compra al crédito/).check();
+  await expect(page.getByLabel('Pagar antes del')).toBeVisible();
   await page.getByRole('button', { name: 'Registrar recepción' }).click();
   await expect(page.getByRole('button', { name: 'Recibir' })).toHaveCount(0);
 
   // La compra quedó debiéndose; se paga desde la cuenta del proveedor.
   await page.getByRole('tab', { name: 'Proveedores' }).click();
+  const payables = page.getByRole('region', { name: 'Cuentas por pagar' });
+  await expect(payables).toContainText('Por pagar a proveedores: S/ 3.00');
+  await expect(payables).toContainText('Distribuidora Sur');
+  await expect(payables).toContainText('vence hoy');
   await page.getByRole('button', { name: 'Cuenta' }).click();
   const debt = page.getByRole('dialog', {
     name: 'Cuenta con Distribuidora Sur',
@@ -387,6 +392,7 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   await debt.getByLabel('Importe del pago').fill('1.00');
   await debt.getByRole('button', { name: 'Registrar pago' }).click();
   await expect(debt.getByText('Le debes S/ 2.00')).toBeVisible();
+  await expect(payables).toContainText('Por pagar a proveedores: S/ 2.00');
   await go(page, organizationId, 'inventory');
   await expect(page.getByRole('row', { name: /Galleta.*24/ })).toBeVisible();
 
@@ -566,6 +572,20 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
     path: testInfo.outputPath('day-summary.png'),
     fullPage: true,
   });
+
+  await go(page, organizationId, 'inventory');
+  await page.getByRole('tab', { name: 'Vencimientos' }).click();
+  // Dar de baja el lote: sale del inventario como merma y deja de avisar.
+  await page.getByRole('button', { name: 'Dar de baja Galleta' }).click();
+  const writeOff = page.getByRole('dialog', {
+    name: 'Dar de baja por vencimiento',
+  });
+  await expect(writeOff).toContainText('Saldrán del inventario como merma');
+  await writeOff.getByRole('button', { name: 'Dar de baja' }).click();
+  await expect(writeOff).toBeHidden();
+  await expect(
+    page.getByRole('row', { name: /Galleta.*Por vencer/ }),
+  ).toHaveCount(0);
 
   // 8. Cerrar sesión descarta la cookie y protege las rutas.
   await page.getByRole('button', { name: 'Salir' }).click();
