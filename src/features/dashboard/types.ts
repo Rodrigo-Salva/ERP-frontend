@@ -22,7 +22,41 @@ export interface SalesSummary {
 
 import type { Series } from '@/components/charts/series';
 
+/** Lo operativo del día. Asistencia y producción solo llegan a quien gestiona. */
+export interface Operations {
+  appointments: {
+    today: number;
+    pending: number;
+    completed: number;
+    unpaid: number;
+    next: {
+      startsAt: string;
+      customerName: string;
+      serviceName: string;
+      professionalName: string;
+    } | null;
+  };
+  deliveries: { pending: number; assigned: number; onTheWay: number };
+  attendance: {
+    employees: number;
+    present: number;
+    absent: number;
+    justified: number;
+    notMarked: number;
+    late: number;
+  } | null;
+  production: { runsToday: number; unitsToday: Decimal } | null;
+  /** Lo que se debe a proveedores; solo llega a quien gestiona. */
+  payables: {
+    total: Decimal;
+    overdue: Decimal;
+    suppliers: number;
+    overdueSuppliers: number;
+  } | null;
+}
+
 export interface DashboardData {
+  operations?: Operations;
   trend?: Series;
   period: { from: string; to: string };
   timeZone: string;

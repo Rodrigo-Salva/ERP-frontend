@@ -4,13 +4,18 @@ import {
   AlertTriangle,
   ArrowRight,
   Banknote,
+  CalendarClock,
   CalendarDays,
   CheckCircle2,
+  Factory,
   Package,
   Plus,
   Receipt,
   RefreshCw,
   ShoppingCart,
+  Truck,
+  UserCheck,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -33,6 +38,7 @@ import { formatMoney } from '@/lib/money';
 import { isModuleEnabled } from '@/config/modules';
 import { cn } from '@/lib/utils';
 import { useDashboard } from '../hooks';
+import { operationCards, type OperationKey } from '../operations';
 
 interface DashboardViewProps {
   organizationId: string;
@@ -90,12 +96,20 @@ const compactNumber = (value: number) =>
     maximumFractionDigits: 1,
   }).format(value);
 
+const OPERATION_ICONS: Record<OperationKey, LucideIcon> = {
+  appointments: CalendarClock,
+  deliveries: Truck,
+  attendance: UserCheck,
+  production: Factory,
+  payables: Wallet,
+};
+
 export function DashboardView({
   organizationId,
   currency,
   locale,
 }: DashboardViewProps) {
-  const { name, canSell, isManager } = useOrganization();
+  const { name, canSell, isManager, timeZone } = useOrganization();
   const { data, error, isPending, isFetching, refetch } =
     useDashboard(organizationId);
   const href = (path: string) => `/${organizationId}/${path}`;
@@ -104,6 +118,19 @@ export function DashboardView({
   const hasInventory = isModuleEnabled('inventory');
   const hasReports = isModuleEnabled('reports');
   const money = (value: string) => formatMoney(value, currency, locale);
+  const operations = operationCards(data?.operations, {
+    canSell,
+    isManager,
+    enabled: isModuleEnabled,
+    money,
+    time: (iso) =>
+      new Intl.DateTimeFormat(locale, {
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+        timeZone,
+      }).format(new Date(iso)),
+  });
   const linkStyle =
     'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors';
 
@@ -217,6 +244,29 @@ export function DashboardView({
               />
             ) : null}
           </div>
+          {operations.length > 0 ? (
+            <section aria-label="Hoy en tu negocio" className="space-y-3">
+              <h2 className="text-sm font-semibold text-muted-foreground">
+                Hoy en tu negocio
+              </h2>
+              <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))]">
+                {operations.map((card) => (
+                  <Link
+                    key={card.key}
+                    href={href(card.path)}
+                    className="block rounded-2xl transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary"
+                  >
+                    <Stat
+                      icon={OPERATION_ICONS[card.key]}
+                      label={card.label}
+                      value={card.value}
+                      hint={card.hint}
+                    />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
           {data.trend ? (
             <ChartCard
               title="Ventas de los últimos 7 días"
