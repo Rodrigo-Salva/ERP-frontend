@@ -58,6 +58,7 @@ function Body({
   const { organizationId, locale } = useOrganization();
   const idem = useIdempotency();
   const [credit, setCredit] = useState(false);
+  const [dueOn, setDueOn] = useState('');
   const pending = (lineId: string) => {
     const line = order.lines.find((l) => l.id === lineId)!;
     return subtractDecimal(line.quantity, line.received);
@@ -94,6 +95,7 @@ function Body({
     mutationFn: () => {
       const body = {
         ...(credit ? { credit } : {}),
+        ...(credit && dueOn ? { dueOn } : {}),
         lines: chosen.map(({ line, row }) => ({
           lineId: line.id,
           quantity: row.quantity,
@@ -188,6 +190,21 @@ function Body({
         />
         Compra al crédito: queda como deuda con {order.supplierName}
       </label>
+      {credit ? (
+        <label className="flex items-center gap-2 text-sm">
+          Pagar antes del (opcional)
+          <Input
+            type="date"
+            aria-label="Pagar antes del"
+            value={dueOn}
+            onChange={(e) => setDueOn(e.target.value)}
+            className="w-44"
+          />
+          <span className="text-xs text-muted-foreground">
+            Si lo dejas vacío se usa el plazo del proveedor.
+          </span>
+        </label>
+      ) : null}
       <p className="text-xs text-muted-foreground">
         El costo recibido actualiza el costo promedio del inventario; las
         recepciones anteriores no cambian.
