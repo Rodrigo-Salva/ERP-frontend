@@ -67,6 +67,18 @@ function Slip({ row, month }: { row: PayrollRow; month: string }) {
                 `− ${money(row.absenceDiscount)}`,
               )
             : null}
+          {row.overtimeMinutes > 0
+            ? line(
+                `Horas extra (${Math.floor(row.overtimeMinutes / 60)} h ${row.overtimeMinutes % 60} min)`,
+                `+ ${money(row.overtime)}`,
+              )
+            : null}
+          {/[1-9]/.test(row.commission)
+            ? line(
+                `Comisión (sobre ${money(row.commissionBase)})`,
+                `+ ${money(row.commission)}`,
+              )
+            : null}
           {/[1-9]/.test(row.bonuses)
             ? line('Bonos', `+ ${money(row.bonuses)}`)
             : null}

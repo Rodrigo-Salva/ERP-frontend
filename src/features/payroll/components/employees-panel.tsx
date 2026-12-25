@@ -24,10 +24,14 @@ import {
 import {
   employeesKey,
   fetchEmployees,
+  fetchProfessionalOptions,
+  fetchUserOptions,
   payrollPrefix,
   saveEmployee,
 } from '../api';
 import type { Employee } from '../types';
+import { ScheduleFields } from './schedule-fields';
+import { scheduleOf, scheduleSchema, shiftsFrom } from '../schedule';
 
 const schema = z.object({
   name: requiredText('el nombre'),
@@ -35,15 +39,32 @@ const schema = z.object({
   phone: optionalText(40),
   branchId: z.string().min(1, 'Elige la sede'),
   baseSalary: moneySchema,
-  shiftStart: z
+  schedule: scheduleSchema,
+  overtimeMultiplier: z
     .string()
     .trim()
-    .regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/, 'Usa HH:MM (24 h)'),
+    .regex(
+      /^\d{1,2}(\.\d{1,2})?$/,
+      'Ingresa un número, p. ej. 1.5 (0 = no se paga)',
+    )
+    .refine((v) => Number(v) <= 10, 'Máximo 10'),
+  dailyHours: z
+    .string()
+    .trim()
+    .regex(/^\d{1,2}(\.\d{1,2})?$/, 'Ingresa las horas, p. ej. 8')
+    .refine((v) => Number(v) >= 1 && Number(v) <= 24, 'Entre 1 y 24 horas'),
   lateToleranceMin: z
     .string()
     .trim()
     .regex(/^\d{1,3}$/, 'Ingresa los minutos (0 a 120)')
     .refine((v) => Number(v) <= 120, 'Máximo 120 minutos'),
+  commissionRate: z
+    .string()
+    .trim()
+    .regex(/^(\d{1,3})(\.\d{1,2})?$/, 'Ingresa un porcentaje de 0 a 100')
+    .refine((v) => Number(v) <= 100, 'Máximo 100 %'),
+  professionalId: z.string(),
+  userId: z.string(),
 });
 type Values = z.input<typeof schema>;
 
@@ -159,7 +180,7 @@ function EmployeeDialog({
   branches: Array<{ id: string; name: string }>;
   onClose: () => void;
 }) {
-  const { organizationId } = useOrganization();
+  const { organizationId, isAdmin: canAdmin } = useOrganization();
   const employee = editing && editing !== 'new' ? editing : null;
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -169,9 +190,26 @@ function EmployeeDialog({
       phone: '',
       branchId: '',
       baseSalary: '',
-      shiftStart: '',
+      schedule: scheduleOf(null),
       lateToleranceMin: '5',
+      overtimeMultiplier: '0',
+      dailyHours: '8',
+      commissionRate: '0',
+      professionalId: '',
+      userId: '',
     },
+  });
+  const professionals = useQuery({
+    queryKey: ['organizations', organizationId, 'payroll', 'professionals'],
+    queryFn: ({ signal }) => fetchProfessionalOptions(organizationId, signal),
+    enabled: editing !== null,
+  });
+  // Solo quien administra la tienda puede listar a sus usuarios.
+  const users = useQuery({
+    queryKey: ['organizations', organizationId, 'payroll', 'users'],
+    queryFn: ({ signal }) => fetchUserOptions(organizationId, signal),
+    enabled: editing !== null && canAdmin,
+    retry: false,
   });
   const errors = form.formState.errors;
   const onlyBranch = branches.length === 1 ? branches[0]!.id : '';
@@ -184,8 +222,13 @@ function EmployeeDialog({
       phone: employee?.phone ?? '',
       branchId: employee?.branchId ?? onlyBranch,
       baseSalary: employee ? String(Number(employee.baseSalary)) : '',
-      shiftStart: employee?.shiftStart ?? '',
+      schedule: scheduleOf(employee),
       lateToleranceMin: String(employee?.lateToleranceMin ?? 5),
+      overtimeMultiplier: String(Number(employee?.overtimeMultiplier ?? 0)),
+      dailyHours: String(Number(employee?.dailyHours ?? 8)),
+      commissionRate: String(Number(employee?.commissionRate ?? 0)),
+      professionalId: employee?.professionalId ?? '',
+      userId: employee?.userId ?? '',
     });
   }, [editing, employee, onlyBranch, form]);
 
@@ -197,8 +240,19 @@ function EmployeeDialog({
         position: v.position ?? null,
         phone: v.phone ?? null,
         baseSalary: v.baseSalary,
-        shiftStart: v.shiftStart || null,
+        // Los turnos por día reemplazan a la entrada única de las fichas antiguas.
+        shiftStart: null,
+        shifts: (
+          shiftsFrom(v.schedule) as {
+            shifts: Record<string, { start: string; end?: string }> | null;
+          }
+        ).shifts,
         lateToleranceMin: Number(v.lateToleranceMin),
+        overtimeMultiplier: v.overtimeMultiplier,
+        dailyHours: v.dailyHours,
+        commissionRate: v.commissionRate,
+        professionalId: v.professionalId || null,
+        ...(canAdmin ? { userId: v.userId || null } : {}),
       };
       // La sede no se cambia al editar.
       return saveEmployee(
@@ -218,7 +272,15 @@ function EmployeeDialog({
       onClose={onClose}
       title={employee ? 'Editar empleado' : 'Nuevo empleado'}
       pending={mutation.isPending}
-      onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+      onSubmit={form.handleSubmit((values) => {
+        const result = shiftsFrom(values.schedule);
+        if ('error' in result) {
+          form.setError('root.schedule', { message: result.error });
+          return;
+        }
+        form.clearErrors('root.schedule');
+        mutation.mutate(values);
+      })}
     >
       <FormField id="e-name" label="Nombre" error={errors.name?.message}>
         <Input id="e-name" {...form.register('name')} />
@@ -252,18 +314,11 @@ function EmployeeDialog({
           {...form.register('baseSalary')}
         />
       </FormField>
-      <div className="grid grid-cols-2 gap-3">
-        <FormField
-          id="e-shift"
-          label="Hora de entrada (HH:MM)"
-          error={errors.shiftStart?.message}
-        >
-          <Input
-            id="e-shift"
-            placeholder="Opcional, p. ej. 08:00"
-            {...form.register('shiftStart')}
-          />
-        </FormField>
+      <ScheduleFields
+        form={form as never}
+        error={errors.root?.schedule?.message}
+      />
+      <div className="grid grid-cols-3 gap-3">
         <FormField
           id="e-tolerance"
           label="Tolerancia (minutos)"
@@ -275,7 +330,75 @@ function EmployeeDialog({
             {...form.register('lateToleranceMin')}
           />
         </FormField>
+        <FormField
+          id="e-overtime"
+          label="Pago hora extra (×)"
+          error={errors.overtimeMultiplier?.message}
+        >
+          <Input
+            id="e-overtime"
+            inputMode="decimal"
+            {...form.register('overtimeMultiplier')}
+          />
+        </FormField>
+        <FormField
+          id="e-hours"
+          label="Horas por jornada"
+          error={errors.dailyHours?.message}
+        >
+          <Input
+            id="e-hours"
+            inputMode="decimal"
+            {...form.register('dailyHours')}
+          />
+        </FormField>
       </div>
+      <p className="-mt-2 text-xs text-muted-foreground">
+        La hora extra vale el sueldo ÷ 30 ÷ horas por jornada, por el
+        multiplicador (1.25, 1.5…). Con 0 las horas extra se anotan pero no se
+        pagan.
+      </p>
+      <fieldset className="space-y-3 rounded-lg border border-border p-3">
+        <legend className="px-1 text-sm font-medium">Comisión</legend>
+        <FormField
+          id="e-commission"
+          label="Comisión (%)"
+          error={errors.commissionRate?.message}
+        >
+          <Input
+            id="e-commission"
+            inputMode="decimal"
+            {...form.register('commissionRate')}
+          />
+        </FormField>
+        <FormField id="e-professional" label="Profesional de la agenda">
+          <Select id="e-professional" {...form.register('professionalId')}>
+            <option value="">Ninguno</option>
+            {(professionals.data ?? []).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+        {canAdmin ? (
+          <FormField id="e-user" label="Usuario del sistema">
+            <Select id="e-user" {...form.register('userId')}>
+              <option value="">Ninguno</option>
+              {(users.data ?? []).map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        ) : null}
+        <p className="text-xs text-muted-foreground">
+          Gana ese % de lo cobrado (menos devoluciones) en las citas que atiende
+          su profesional y en las ventas que registra su usuario. Se suma al
+          sueldo del mes.
+        </p>
+      </fieldset>
     </FormDialog>
   );
 }

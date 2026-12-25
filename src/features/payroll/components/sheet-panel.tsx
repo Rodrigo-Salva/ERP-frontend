@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useOrganization } from '@/components/providers/organization-context';
 import { Badge } from '@/components/ui/data/badge';
+import { ExportLinks } from '@/components/shared/export-links';
 import { Button } from '@/components/ui/button';
 import { EmptyBlock, QueryState } from '@/components/ui/data/query-state';
 import { Table, TD, TH, THead, TR } from '@/components/ui/data/table';
@@ -19,6 +20,7 @@ import {
   addAdjustment,
   fetchSheet,
   payMonth,
+  payrollExportUrl,
   payrollPrefix,
   removeAdjustment,
   sheetKey,
@@ -78,8 +80,15 @@ export function SheetPanel() {
         >
           ›
         </Button>
+        <div className="ml-auto">
+          <ExportLinks
+            label={`Planilla de ${monthLabel(`${month}-01`)}`}
+            xlsx={payrollExportUrl(organizationId, month, 'xlsx')}
+            csv={payrollExportUrl(organizationId, month, 'csv')}
+          />
+        </div>
         {query.data ? (
-          <p className="ml-auto text-sm">
+          <p className="text-sm">
             Total a pagar: <strong>{money(query.data.totalNet)}</strong>
           </p>
         ) : null}
@@ -107,7 +116,7 @@ export function SheetPanel() {
                 <TH>Empleado</TH>
                 <TH numeric>Sueldo base</TH>
                 <TH numeric>Faltas</TH>
-                <TH numeric>Bonos</TH>
+                <TH numeric>Bonos, comisión y extras</TH>
                 <TH numeric>Adelantos y desc.</TH>
                 <TH numeric>A pagar</TH>
                 <TH>
@@ -142,7 +151,28 @@ export function SheetPanel() {
                         ? `${r.absentDays} · −${money(r.absenceDiscount)}`
                         : '0'}
                     </TD>
-                    <TD numeric>{money(r.bonuses)}</TD>
+                    <TD numeric>
+                      {money(
+                        String(
+                          Number(r.bonuses) +
+                            Number(r.commission) +
+                            Number(r.overtime),
+                        ),
+                      )}
+                      {Number(r.commission) > 0 ? (
+                        <span className="block text-xs text-muted-foreground">
+                          comisión {money(r.commission)}
+                        </span>
+                      ) : null}
+                      {r.overtimeMinutes > 0 ? (
+                        <span className="block text-xs text-muted-foreground">
+                          {r.overtimeMinutes} min extra
+                          {Number(r.overtime) > 0
+                            ? ` · ${money(r.overtime)}`
+                            : ' (sin pago)'}
+                        </span>
+                      ) : null}
+                    </TD>
                     <TD numeric>
                       −
                       {money(String(Number(r.advances) + Number(r.deductions)))}
