@@ -19,6 +19,7 @@ import {
   purchasesPrefix,
   voidSupplierPayment,
 } from '../api';
+import { dayLabel } from '../due';
 import type { Supplier, SupplierAccount } from '../types';
 
 const KINDS = {
@@ -33,7 +34,7 @@ export function SupplierAccountDialog({
   supplier,
   onClose,
 }: {
-  supplier: Supplier | null;
+  supplier: Pick<Supplier, 'id' | 'name'> | null;
   onClose: () => void;
 }) {
   return (
@@ -129,6 +130,18 @@ function Body({ supplierId }: { supplierId: string }) {
           <p className="text-lg font-semibold">
             Le debes {money(account.balance)}
           </p>
+          {/[1-9]/.test(account.overdue) ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              Vencido: {money(account.overdue)}
+              {account.oldestDueOn
+                ? ` (desde el ${dayLabel(account.oldestDueOn)})`
+                : ''}
+            </p>
+          ) : account.nextDueOn ? (
+            <p className="text-sm text-muted-foreground">
+              Próximo pago: {dayLabel(account.nextDueOn)}
+            </p>
+          ) : null}
           {/[1-9]/.test(account.balance) ? (
             <form onSubmit={submit} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
@@ -238,7 +251,13 @@ function Body({ supplierId }: { supplierId: string }) {
                   <TR key={entry.id}>
                     <TD>{dateTime(entry.at)}</TD>
                     <TD>
-                      {[KINDS[entry.kind], entry.detail]
+                      {[
+                        KINDS[entry.kind],
+                        entry.detail,
+                        entry.dueOn
+                          ? `pagar hasta el ${dayLabel(entry.dueOn)}`
+                          : '',
+                      ]
                         .filter(Boolean)
                         .join(' · ')}
                     </TD>
