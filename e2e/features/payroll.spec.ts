@@ -34,10 +34,33 @@ test('lleva la asistencia, calcula el sueldo del mes y lo paga como gasto', asyn
   await page.getByLabel('Cargo').fill('Panadera');
   await page.getByLabel('Sueldo mensual').fill('3000.00');
   // Turno desde las 00:00 sin tolerancia: cualquier entrada de hoy cuenta como tardanza.
-  await page.getByLabel('Hora de entrada (HH:MM)').fill('00:00');
+  await page.getByLabel('Entrada lunes').fill('00:00');
+  await page.getByLabel('Salida lunes').fill('23:59');
+  await page
+    .getByRole('button', { name: 'Copiar el lunes a toda la semana' })
+    .click();
+  await expect(page.getByLabel('Entrada domingo')).toHaveValue('00:00');
   await page.getByLabel('Tolerancia (minutos)').fill('0');
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByRole('cell', { name: /Rosa Quispe/ })).toBeVisible();
+
+  // --- Comisión: porcentaje y usuario vinculado (queda guardado) ---
+  const rosaRow = page.getByRole('row').filter({ hasText: 'Rosa Quispe' });
+  await rosaRow.getByRole('button', { name: 'Editar' }).click();
+  // El formulario es alto: se baja hasta el campo antes de abrir la lista (abrirla al hacer scroll la cierra).
+  const userBox = page.getByRole('combobox', { name: 'Usuario del sistema' });
+  await userBox.scrollIntoViewIfNeeded();
+  await userBox.click();
+  await page.getByRole('option', { name: 'Dueño Personal' }).click();
+  await page.getByLabel('Comisión (%)').fill('10');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByLabel('Comisión (%)')).toBeHidden();
+  await rosaRow.getByRole('button', { name: 'Editar' }).click();
+  await expect(page.getByLabel('Comisión (%)')).toHaveValue('10');
+  await expect(
+    page.getByRole('combobox', { name: 'Usuario del sistema' }),
+  ).toContainText('Dueño Personal');
+  await page.getByRole('button', { name: 'Cancelar' }).click();
 
   // --- Asistencia de hoy: entrada, salida y luego se corrige a falta ---
   await page.getByRole('tab', { name: 'Asistencia' }).click();
@@ -114,6 +137,21 @@ test('lleva la asistencia, calcula el sueldo del mes y lo paga como gasto', asyn
   await expect(slip).toContainText(/2[.,]?950[.,]00/);
   await expect(slip.getByRole('button', { name: 'Imprimir' })).toBeVisible();
   await page.keyboard.press('Escape');
+
+  // --- La planilla se baja en CSV y en Excel ---
+  const csvLink = page.getByRole('link', { name: /^Planilla de .* en CSV$/ });
+  const exported = await page.request.get(
+    (await csvLink.getAttribute('href'))!,
+  );
+  expect(exported.ok()).toBe(true);
+  const csv = await exported.text();
+  expect(csv).toContain('Rosa Quispe');
+  expect(csv).toMatch(/2950/);
+  const excelLink = page.getByRole('link', {
+    name: /^Planilla de .* en Excel$/,
+  });
+  const book = await page.request.get((await excelLink.getAttribute('href'))!);
+  expect(book.headers()['content-type']).toContain('spreadsheetml');
 
   // --- Quedó como gasto ---
   await page.goto(`/${org}/expenses`);
