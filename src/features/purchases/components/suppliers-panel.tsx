@@ -28,6 +28,7 @@ import {
   suppliersKey,
 } from '../api';
 import type { Supplier } from '../types';
+import { PayablesPanel } from './payables-panel';
 import { SupplierAccountDialog } from './supplier-account-dialog';
 
 const LIMIT = 20;
@@ -36,12 +37,18 @@ const schema = z.object({
   email: optionalEmail,
   phone: optionalText(40),
   address: optionalText(300),
+  paymentTermDays: z
+    .string()
+    .regex(/^\d{1,3}$/, 'Usa un número de días de 0 a 365')
+    .refine((v) => Number(v) <= 365, 'Usa un número de días de 0 a 365'),
 });
 type Values = z.input<typeof schema>;
 
 export function SuppliersPanel() {
   const { organizationId, money } = useOrganization();
-  const [account, setAccount] = useState<Supplier | null>(null);
+  const [account, setAccount] = useState<Pick<Supplier, 'id' | 'name'> | null>(
+    null,
+  );
   const [page, setPage] = useState(1);
   const [text, setText] = useState('');
   const [archived, setArchived] = useState(false);
@@ -66,6 +73,7 @@ export function SuppliersPanel() {
 
   return (
     <div className="space-y-3">
+      <PayablesPanel onOpen={setAccount} />
       <div className="flex flex-wrap items-center gap-2">
         <Input
           aria-label="Buscar proveedor"
@@ -193,7 +201,13 @@ function SupplierDialog({
   const supplier = editing && editing !== 'new' ? editing : null;
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', email: '', phone: '', address: '' },
+    defaultValues: {
+      name: '',
+      email: '',
+      phone: '',
+      address: '',
+      paymentTermDays: '0',
+    },
   });
   const errors = form.formState.errors;
 
@@ -204,6 +218,7 @@ function SupplierDialog({
       email: supplier?.email ?? '',
       phone: supplier?.phone ?? '',
       address: supplier?.address ?? '',
+      paymentTermDays: String(supplier?.paymentTermDays ?? 0),
     });
   }, [editing, supplier, form]);
 
@@ -217,6 +232,7 @@ function SupplierDialog({
           email: v.email ?? null,
           phone: v.phone ?? null,
           address: v.address ?? null,
+          paymentTermDays: Number(v.paymentTermDays),
         },
         supplier?.id,
       );
@@ -252,6 +268,20 @@ function SupplierDialog({
       >
         <Input id="s-address" {...form.register('address')} />
       </FormField>
+      <FormField
+        id="s-term"
+        label="Plazo de pago (días)"
+        error={errors.paymentTermDays?.message}
+      >
+        <Input
+          id="s-term"
+          inputMode="numeric"
+          {...form.register('paymentTermDays')}
+        />
+      </FormField>
+      <p className="text-xs text-muted-foreground">
+        Días que te da para pagar una compra al crédito. 0 = al contado.
+      </p>
     </FormDialog>
   );
 }
