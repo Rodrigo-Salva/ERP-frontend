@@ -6,15 +6,18 @@ import { useOrganization } from '@/components/providers/organization-context';
 import { Button } from '@/components/ui/button';
 import { QueryState } from '@/components/ui/data/query-state';
 import { Input } from '@/components/ui/forms/input';
+import { Select } from '@/components/ui/forms/select';
 import { Dialog } from '@/components/ui/overlays/dialog';
 import { api } from '@/lib/api/client';
 import { useApiMutation } from '@/lib/hooks/use-api-mutation';
+import { fetchPriceLists, priceListsKey } from './price-lists-dialog';
 
 export interface CustomerGroup {
   id: string;
   name: string;
   discountRate: string;
   wholesale: boolean;
+  priceListId?: string | null;
 }
 
 export const groupsKey = (o: string) =>
@@ -36,6 +39,12 @@ export function GroupsDialog({
   const [name, setName] = useState('');
   const [rate, setRate] = useState('');
   const [wholesale, setWholesale] = useState(false);
+  const [priceListId, setPriceListId] = useState('');
+  const lists = useQuery({
+    queryKey: priceListsKey(organizationId),
+    queryFn: ({ signal }) => fetchPriceLists(organizationId, signal),
+    enabled: open,
+  });
   const query = useQuery({
     queryKey: groupsKey(organizationId),
     queryFn: ({ signal }) => fetchGroups(organizationId, signal),
@@ -46,7 +55,12 @@ export function GroupsDialog({
       api.post<CustomerGroup>(
         `/organizations/${organizationId}/customer-groups`,
         {
-          body: { name: name.trim(), discountRate: rate || '0', wholesale },
+          body: {
+            name: name.trim(),
+            discountRate: rate || '0',
+            wholesale,
+            priceListId: priceListId || null,
+          },
         },
       ),
     invalidate: [groupsKey(organizationId)],
@@ -55,6 +69,7 @@ export function GroupsDialog({
       setName('');
       setRate('');
       setWholesale(false);
+      setPriceListId('');
     },
   });
   const archive = useApiMutation({
@@ -99,6 +114,20 @@ export function GroupsDialog({
           />
           Siempre precio por mayor
         </label>
+        {lists.data?.items.length ? (
+          <Select
+            aria-label="Lista de precios del grupo"
+            value={priceListId}
+            onChange={(e) => setPriceListId(e.target.value)}
+          >
+            <option value="">Precios normales</option>
+            {lists.data.items.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </Select>
+        ) : null}
         <Button
           onClick={() => create.mutate()}
           disabled={!valid || create.isPending}
@@ -123,6 +152,9 @@ export function GroupsDialog({
                       <span className="block text-xs text-muted-foreground">
                         {Number(g.discountRate)} % de descuento
                         {g.wholesale ? ' · precio por mayor' : ''}
+                        {g.priceListId
+                          ? ` · lista ${lists.data?.items.find((l) => l.id === g.priceListId)?.name ?? ''}`
+                          : ''}
                       </span>
                     </span>
                     <Button

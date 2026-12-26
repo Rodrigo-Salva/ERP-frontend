@@ -24,6 +24,7 @@ export interface CustomerBody {
   discountRate?: string;
   wholesale?: boolean;
   groupId?: string | null;
+  priceListId?: string | null;
   whatsappOptIn?: boolean;
   birthday?: string | null;
 }

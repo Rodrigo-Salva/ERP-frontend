@@ -34,6 +34,11 @@ import {
 import { AccountDialog } from './account-dialog';
 import { CustomersImportDialog } from './import-dialog';
 import { fetchGroups, groupsKey, GroupsDialog } from './groups-dialog';
+import {
+  fetchPriceLists,
+  priceListsKey,
+  PriceListsDialog,
+} from './price-lists-dialog';
 import { ProfileDialog } from './profile-dialog';
 import { ReceivablesDialog } from './receivables-dialog';
 
@@ -52,6 +57,7 @@ const schema = z.object({
     .regex(/^$|^(100|[1-9]?\d)(\.\d{1,2})?$/, 'Entre 0 y 100'),
   wholesale: z.boolean(),
   groupId: z.string(),
+  priceListId: z.string(),
   whatsappOptIn: z.boolean(),
   birthday: z.string(),
   consent: z
@@ -75,6 +81,7 @@ export function CustomersView() {
   const [receivables, setReceivables] = useState(false);
   const [importing, setImporting] = useState(false);
   const [groups, setGroups] = useState(false);
+  const [priceListsOpen, setPriceLists] = useState(false);
   const params = {
     page,
     limit: LIMIT,
@@ -104,6 +111,9 @@ export function CustomersView() {
           <>
             <Button variant="outline" onClick={() => setGroups(true)}>
               Grupos
+            </Button>
+            <Button variant="outline" onClick={() => setPriceLists(true)}>
+              Listas de precios
             </Button>
             <Button variant="outline" onClick={() => setImporting(true)}>
               Importar
@@ -223,6 +233,10 @@ export function CustomersView() {
       </QueryState>
       <AccountDialog customer={account} onClose={() => setAccount(null)} />
       <GroupsDialog open={groups} onClose={() => setGroups(false)} />
+      <PriceListsDialog
+        open={priceListsOpen}
+        onClose={() => setPriceLists(false)}
+      />
       <CustomersImportDialog
         open={importing}
         onClose={() => setImporting(false)}
@@ -256,6 +270,7 @@ function CustomerDialog({
       discountRate: '',
       wholesale: false,
       groupId: '',
+      priceListId: '',
       whatsappOptIn: false,
       birthday: '',
       consent: false,
@@ -265,6 +280,11 @@ function CustomerDialog({
   const groupList = useQuery({
     queryKey: groupsKey(organizationId),
     queryFn: ({ signal }) => fetchGroups(organizationId, signal),
+    enabled: isManager,
+  });
+  const priceLists = useQuery({
+    queryKey: priceListsKey(organizationId),
+    queryFn: ({ signal }) => fetchPriceLists(organizationId, signal),
     enabled: isManager,
   });
 
@@ -281,6 +301,7 @@ function CustomerDialog({
           : '',
       wholesale: customer?.wholesale ?? false,
       groupId: customer?.groupId ?? '',
+      priceListId: customer?.priceListId ?? '',
       whatsappOptIn: customer?.whatsappOptIn ?? false,
       birthday: customer?.birthday?.slice(0, 10) ?? '',
       // Un cliente existente ya dio su consentimiento al registrarse.
@@ -304,6 +325,7 @@ function CustomerDialog({
               discountRate: v.discountRate || '0',
               wholesale: v.wholesale,
               groupId: v.groupId || null,
+              priceListId: v.priceListId || null,
             }
           : {}),
       };
@@ -372,6 +394,16 @@ function CustomerDialog({
               {groupList.data?.items.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField id="c-price-list" label="Lista de precios">
+            <Select id="c-price-list" {...form.register('priceListId')}>
+              <option value="">Precios normales</option>
+              {priceLists.data?.items.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
                 </option>
               ))}
             </Select>

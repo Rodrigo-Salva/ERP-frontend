@@ -7,6 +7,7 @@ import { QueryState } from '@/components/ui/data/query-state';
 import { Dialog } from '@/components/ui/overlays/dialog';
 import { api } from '@/lib/api/client';
 import { formatQuantity } from '@/lib/money';
+import { PrivacySection } from './privacy-section';
 import type { Customer } from '@/lib/api/types';
 
 interface Profile {
@@ -22,7 +23,14 @@ interface Profile {
     total: string;
   }>;
   topProducts: Array<{ variantId: string; name: string; quantity: string }>;
-  rewards: { rate: string; earned: string; redeemed: string; balance: string };
+  rewards: {
+    rate: string;
+    earned: string;
+    redeemed: string;
+    balance: string;
+    tier?: { name: string; rate: string } | null;
+    nextTier?: { name: string; rate: string; missing: string } | null;
+  };
 }
 
 export function ProfileDialog({
@@ -39,13 +47,22 @@ export function ProfileDialog({
       title={customer ? `Compras de ${customer.name}` : 'Compras'}
       className="w-[min(94vw,40rem)]"
     >
-      {customer ? <Body key={customer.id} customer={customer} /> : null}
+      {customer ? (
+        <Body key={customer.id} customer={customer} onClose={onClose} />
+      ) : null}
     </Dialog>
   );
 }
 
-function Body({ customer }: { customer: Customer }) {
-  const { organizationId, money, dateTime, locale } = useOrganization();
+function Body({
+  customer,
+  onClose,
+}: {
+  customer: Customer;
+  onClose: () => void;
+}) {
+  const { organizationId, money, dateTime, locale, isManager } =
+    useOrganization();
   const query = useQuery({
     queryKey: [
       'organizations',
@@ -95,6 +112,18 @@ function Body({ customer }: { customer: Customer }) {
                   ? `Gana el ${Number(p.rewards.rate)} % de lo que compra`
                   : 'Programa apagado (Configuración)'}
               </p>
+              {p.rewards.tier && (
+                <p className="mt-1 text-xs font-medium">
+                  Nivel {p.rewards.tier.name}
+                </p>
+              )}
+              {p.rewards.nextTier && (
+                <p className="text-xs text-muted-foreground">
+                  Le faltan {money(p.rewards.nextTier.missing)} para{' '}
+                  {p.rewards.nextTier.name} ({Number(p.rewards.nextTier.rate)}{' '}
+                  %)
+                </p>
+              )}
             </Card>
           </div>
           <section>
@@ -127,6 +156,9 @@ function Body({ customer }: { customer: Customer }) {
               ))}
             </ul>
           </section>
+          {isManager ? (
+            <PrivacySection customer={customer} onDone={onClose} />
+          ) : null}
         </div>
       )}
     </QueryState>
