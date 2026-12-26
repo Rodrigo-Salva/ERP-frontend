@@ -36,6 +36,8 @@ export interface ProductBody {
   cost?: string;
   price?: string;
   lowStockThreshold?: string;
+  /** Impuesto propio en %; null usa el general de la tienda. */
+  taxRate?: string | null;
 }
 
 export const createProduct = (o: string, body: ProductBody) =>

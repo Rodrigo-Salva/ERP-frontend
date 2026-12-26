@@ -13,6 +13,7 @@ export const IMPORT_COLUMNS = {
   precio: 'price',
   stock_minimo: 'lowStockThreshold',
   stock_inicial: 'initialStock',
+  impuesto: 'taxRate',
 } as const;
 
 const REQUIRED = ['nombre', 'sku', 'costo', 'precio'];
@@ -21,11 +22,12 @@ const NUMERIC: string[] = [
   'price',
   'lowStockThreshold',
   'initialStock',
+  'taxRate',
 ];
 export const MAX_IMPORT_ROWS = 300;
 
 export const TEMPLATE = `${Object.keys(IMPORT_COLUMNS).join(';')}
-Arroz 1 kg;ARROZ-1;;Abarrotes;UND;3.20;4.50;5;20
+Arroz 1 kg;ARROZ-1;;Abarrotes;UND;3.20;4.50;5;20;
 `;
 
 export type ImportRow = Partial<

@@ -42,6 +42,14 @@ const schema = z.object({
     .string()
     .trim()
     .regex(/^(0|[1-9]\d{0,11})(\.\d{1,3})?$/, 'Cantidad inválida'),
+  /** Vacío = usa el impuesto general de la tienda; 0 = exento. */
+  taxRate: z
+    .string()
+    .trim()
+    .regex(
+      /^$|^(0|[1-9]\d?)(\.\d{1,4})?$|^100(\.0{1,4})?$/,
+      'Escribe un porcentaje entre 0 y 100',
+    ),
 });
 type Values = z.input<typeof schema>;
 
@@ -55,6 +63,7 @@ const empty: Values = {
   cost: '',
   price: '',
   lowStockThreshold: '0',
+  taxRate: '',
 };
 
 export function ProductFormDialog({
@@ -91,6 +100,7 @@ export function ProductFormDialog({
             cost: product.cost ?? '',
             price: product.price,
             lowStockThreshold: product.lowStockThreshold,
+            taxRate: product.taxRate ? String(Number(product.taxRate)) : '',
           }
         : empty,
     );
@@ -109,6 +119,7 @@ export function ProductFormDialog({
         description: v.description ?? null,
         price: v.price,
         lowStockThreshold: v.lowStockThreshold,
+        taxRate: v.taxRate || null,
         ...(v.cost ? { cost: money.parse(v.cost) } : {}),
       };
       return editing
@@ -213,6 +224,18 @@ export function ProductFormDialog({
           id="lowStockThreshold"
           inputMode="decimal"
           {...form.register('lowStockThreshold')}
+        />
+      </FormField>
+      <FormField
+        id="taxRate"
+        label="Impuesto propio % (opcional)"
+        error={errors.taxRate?.message}
+      >
+        <Input
+          id="taxRate"
+          inputMode="decimal"
+          placeholder="Vacío: usa el de la tienda; 0: exento"
+          {...form.register('taxRate')}
         />
       </FormField>
       <FormField

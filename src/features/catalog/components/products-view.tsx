@@ -27,6 +27,7 @@ import {
 import type { Product } from '../types';
 import { BulkPriceDialog } from './bulk-price-dialog';
 import { CombosDialog } from './combos-dialog';
+import { PromotionsDialog } from './promotions-dialog';
 import { ImportDialog } from './import-dialog';
 import { LabelsDialog } from './labels-dialog';
 import { PhotoDialog } from './photo-dialog';
@@ -41,6 +42,7 @@ export function ProductsView() {
   const [page, setPage] = useState(1);
   const [photo, setPhoto] = useState<Product | null>(null);
   const [combos, setCombos] = useState(false);
+  const [promotions, setPromotions] = useState(false);
   const [text, setText] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [status, setStatus] = useState('active');
@@ -110,6 +112,9 @@ export function ProductsView() {
               <Button variant="outline" onClick={() => setCombos(true)}>
                 Combos
               </Button>
+              <Button variant="outline" onClick={() => setPromotions(true)}>
+                Promociones
+              </Button>
               <Button variant="outline" onClick={() => setRepricing(true)}>
                 Cambiar precios
               </Button>
@@ -128,6 +133,10 @@ export function ProductsView() {
       <BulkPriceDialog open={repricing} onClose={() => setRepricing(false)} />
       <PhotoDialog product={photo} onClose={() => setPhoto(null)} />
       <CombosDialog open={combos} onClose={() => setCombos(false)} />
+      <PromotionsDialog
+        open={promotions}
+        onClose={() => setPromotions(false)}
+      />
       <ImportDialog open={importing} onClose={() => setImporting(false)} />
       <LabelsDialog open={labelling} onClose={() => setLabelling(false)} />
       <div className="mb-5 grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.7fr)]">

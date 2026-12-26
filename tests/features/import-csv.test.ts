@@ -21,6 +21,17 @@ describe('lectura del CSV de productos', () => {
     ]);
   });
 
+  it('lee el impuesto propio del producto', () => {
+    expect(
+      parseProducts(
+        'nombre;sku;costo;precio;impuesto\nPan;PAN;1;2;0\nLibro;LIB;5;9;10,5',
+      ),
+    ).toEqual([
+      { name: 'Pan', sku: 'PAN', cost: '1', price: '2', taxRate: '0' },
+      { name: 'Libro', sku: 'LIB', cost: '5', price: '9', taxRate: '10.5' },
+    ]);
+  });
+
   it('admite comillas, BOM, cabeceras con acentos y decimales con coma', () => {
     const rows = parseProducts(
       '﻿Nombre;SKU;Categoría;Costo;Precio\r\n"Aceite ""extra""; 1 L";AC1;Abarrotes;7,50;9\r\n;;;;\r\n',

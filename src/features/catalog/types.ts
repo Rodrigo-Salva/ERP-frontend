@@ -13,6 +13,8 @@ export interface Product {
   /** Solo lo reciben roles de gestión. */
   cost?: Decimal;
   lowStockThreshold: Decimal;
+  /** Impuesto propio en %; null usa el general de la tienda. */
+  taxRate: Decimal | null;
   /** Cuándo se cambió la foto; vacío si no tiene. */
   imageUpdatedAt?: string | null;
   archivedAt: string | null;
