@@ -29,6 +29,8 @@ export type CartAction =
   | { type: 'add'; line: Omit<CartLine, 'quantity' | 'discountRate'> }
   | { type: 'quantity'; key: string; quantity: string }
   | { type: 'discount'; key: string; discountRate: string }
+  /** Mismo descuento % en todas las líneas (descuento sobre el total). */
+  | { type: 'discountAll'; discountRate: string }
   | { type: 'remove'; key: string }
   | {
       type: 'reprice';
@@ -103,6 +105,8 @@ export function cartReducer(state: CartLine[], action: CartAction): CartLine[] {
           ? { ...l, discountRate: action.discountRate }
           : l,
       );
+    case 'discountAll':
+      return state.map((l) => ({ ...l, discountRate: action.discountRate }));
     case 'remove':
       return state.filter((l) => lineKey(l) !== action.key);
     case 'reprice':
@@ -128,6 +132,9 @@ export function cartReducer(state: CartLine[], action: CartAction): CartLine[] {
 const POSITIVE = /^(0|[1-9]\d{0,11})(\.\d{1,3})?$/;
 const RATE = /^(0|[1-9]\d?)(\.\d{1,4})?$|^100(\.0{1,4})?$/;
 
+/** Porcentaje válido (0 a 100, hasta 4 decimales). */
+export const isRate = (value: string): boolean => RATE.test(value);
+
 /** Una línea es enviable si cantidad (>0) y descuento tienen formato válido. */
 export const isLineValid = (line: CartLine): boolean =>
   POSITIVE.test(line.quantity) &&
@@ -141,6 +148,16 @@ export const exceedsStock = (line: CartLine): boolean =>
     multiplyDecimal(line.quantity, line.factor ?? '1'),
     line.stock,
   ) > 0;
+
+const MONEY = /^(0|[1-9]\d{0,13})(\.\d{1,4})?$/;
+
+/** Vacío o 0 = sin descuento fijo; si no, debe ser un importe válido. */
+export const isFixedDiscountValid = (value: string): boolean =>
+  value.trim() === '' || MONEY.test(value.trim());
+
+/** El importe a enviar, o undefined si no hay descuento fijo. */
+export const fixedDiscountOf = (value: string): string | undefined =>
+  MONEY.test(value.trim()) && /[1-9]/.test(value) ? value.trim() : undefined;
 
 export const isCartValid = (cart: CartLine[]): boolean =>
   cart.length > 0 && cart.every(isLineValid);

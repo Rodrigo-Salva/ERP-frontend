@@ -3,8 +3,10 @@ import {
   cartReducer,
   effectivePrice,
   estimateSubtotal,
+  fixedDiscountOf,
   exceedsStock,
   isCartValid,
+  isFixedDiscountValid,
   isLineValid,
   type CartLine,
 } from '@/features/sales/cart';
@@ -54,6 +56,20 @@ describe('carrito', () => {
     cart = cartReducer(cart, { type: 'remove', key: 'b' });
     expect(cart.map((l) => l.variantId)).toEqual(['a']);
     expect(cartReducer(cart, { type: 'clear' })).toEqual([]);
+  });
+
+  it('aplica el mismo descuento a todas las líneas', () => {
+    let cart = add(add([], arroz));
+    cart = cartReducer(cart, {
+      type: 'discount',
+      key: 'a',
+      discountRate: '5',
+    });
+    cart = cartReducer(cart, { type: 'discountAll', discountRate: '12.5' });
+    expect(cart.map((l) => l.discountRate)).toEqual(['12.5', '12.5']);
+    expect(isCartValid(cart)).toBe(true);
+    cart = cartReducer(cart, { type: 'discountAll', discountRate: '101' });
+    expect(isCartValid(cart)).toBe(false);
   });
 
   it('valida cantidades y descuentos con el formato que acepta el servidor', () => {
@@ -167,5 +183,19 @@ describe('promoción por cantidad', () => {
     expect(subtotal('2')).toBe(5);
     expect(subtotal('3')).toBe(6);
     expect(subtotal('7')).toBe(14.5);
+  });
+});
+
+describe('descuento fijo sobre la venta', () => {
+  it('acepta vacío o un importe válido y envía solo importes mayores que cero', () => {
+    expect(isFixedDiscountValid('')).toBe(true);
+    expect(isFixedDiscountValid(' 12.50 ')).toBe(true);
+    expect(isFixedDiscountValid('1,5')).toBe(false);
+    expect(isFixedDiscountValid('-3')).toBe(false);
+    expect(fixedDiscountOf('')).toBeUndefined();
+    expect(fixedDiscountOf('0')).toBeUndefined();
+    expect(fixedDiscountOf('0.00')).toBeUndefined();
+    expect(fixedDiscountOf(' 12.50 ')).toBe('12.50');
+    expect(fixedDiscountOf('abc')).toBeUndefined();
   });
 });

@@ -28,7 +28,7 @@ const TONES: Record<SaleStatus, BadgeTone> = {
 };
 
 export function SalesHistory() {
-  const { organizationId, money, dateTime, canSell, can, timeZone } =
+  const { organizationId, money, dateTime, canSell, timeZone } =
     useOrganization();
   const [page, setPage] = useState(1);
   const [text, setText] = useState('');
@@ -154,28 +154,24 @@ export function SalesHistory() {
                           sale.status,
                         ) ? (
                           <>
-                            {can('sales.return') ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() =>
-                                  setAction({ sale, mode: 'return' })
-                                }
-                              >
-                                Devolver
-                              </Button>
-                            ) : null}
-                            {can('sales.cancel') ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() =>
-                                  setAction({ sale, mode: 'cancel' })
-                                }
-                              >
-                                Anular
-                              </Button>
-                            ) : null}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() =>
+                                setAction({ sale, mode: 'return' })
+                              }
+                            >
+                              Devolver
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() =>
+                                setAction({ sale, mode: 'cancel' })
+                              }
+                            >
+                              Anular
+                            </Button>
                           </>
                         ) : null}
                       </div>

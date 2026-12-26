@@ -3,7 +3,12 @@
 import { useState } from 'react';
 import { useOrganization } from '@/components/providers/organization-context';
 import { Button } from '@/components/ui/button';
+import {
+  APPROVAL_REQUIRED,
+  ApprovalDialog,
+} from '@/components/ui/overlays/approval-dialog';
 import { Dialog } from '@/components/ui/overlays/dialog';
+import { ApiError } from '@/lib/api/errors';
 import { FormField } from '@/components/ui/forms/form-field';
 import { Input } from '@/components/ui/forms/input';
 import { Select } from '@/components/ui/forms/select';
@@ -71,6 +76,7 @@ function Body({
   const [methodId, setMethodId] = useState('');
   const [reason, setReason] = useState('');
   const [restockAll, setRestockAll] = useState(true);
+  const [askPin, setAskPin] = useState(false);
   const [lines, setLines] = useState<
     Record<string, { quantity: string; restock: boolean }>
   >({});
@@ -106,7 +112,7 @@ function Body({
     (mode === 'cancel' || (chosen.length > 0 && !overLimit));
 
   const mutation = useApiMutation({
-    mutationFn: () => {
+    mutationFn: (pin?: string) => {
       const cashSessionId = method?.isCash ? branchSession?.id : undefined;
       if (mode === 'cancel') {
         const body = {
@@ -114,6 +120,7 @@ function Body({
           methodId,
           cashSessionId,
           restock: restockAll,
+          ...(pin ? { approvalPin: pin } : {}),
         };
         return cancelSale(organizationId, sale.id, body, idem.keyFor(body));
       }
@@ -121,6 +128,7 @@ function Body({
         methodId,
         cashSessionId,
         reason: reason.trim(),
+        ...(pin ? { approvalPin: pin } : {}),
         lines: chosen.map(({ line, input }) => ({
           lineId: line.id,
           quantity: input.quantity,
@@ -139,7 +147,13 @@ function Body({
       mode === 'return' ? 'Devolución registrada' : 'Venta anulada',
     onSuccess: () => {
       idem.renew();
+      setAskPin(false);
       onClose();
+    },
+    onError: (error) => {
+      // Sin permiso propio: un encargado puede autorizarlo con su PIN.
+      if (error instanceof ApiError && error.code === APPROVAL_REQUIRED)
+        setAskPin(true);
     },
   });
 
@@ -259,7 +273,7 @@ function Body({
           Cancelar
         </Button>
         <Button
-          onClick={() => mutation.mutate()}
+          onClick={() => mutation.mutate(undefined)}
           disabled={!ready || mutation.isPending}
         >
           {mutation.isPending
@@ -269,6 +283,12 @@ function Body({
               : 'Anular venta'}
         </Button>
       </div>
+      <ApprovalDialog
+        open={askPin}
+        onClose={() => setAskPin(false)}
+        pending={mutation.isPending}
+        onApprove={(pin) => mutation.mutate(pin)}
+      />
     </div>
   );
 }

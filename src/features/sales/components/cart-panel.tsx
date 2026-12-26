@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { ShoppingBag, Trash2 } from 'lucide-react';
-import type { Dispatch } from 'react';
+import { useState, type Dispatch } from 'react';
 import { useOrganization } from '@/components/providers/organization-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/forms/input';
@@ -14,7 +14,9 @@ import {
   estimateSubtotal,
   exceedsStock,
   isCartValid,
+  isFixedDiscountValid,
   isLineValid,
+  isRate,
   lineKey,
   type CartAction,
   type CartLine,
@@ -27,6 +29,9 @@ interface CartPanelProps {
   busy: boolean;
   onHold: () => void;
   onQuote: () => void;
+  /** Descuento de monto fijo sobre toda la venta (texto del campo). */
+  fixedDiscount: string;
+  onFixedDiscount: (value: string) => void;
 }
 
 export function CartPanel({
@@ -36,8 +41,11 @@ export function CartPanel({
   busy,
   onHold,
   onQuote,
+  fixedDiscount,
+  onFixedDiscount,
 }: CartPanelProps) {
-  const { organizationId, money, locale } = useOrganization();
+  const { organizationId, money, locale, currency } = useOrganization();
+  const [allRate, setAllRate] = useState('');
   const combos = useQuery({
     queryKey: ['organizations', organizationId, 'combos'],
     queryFn: ({ signal }) => fetchCombos(organizationId, signal),
@@ -167,6 +175,55 @@ export function CartPanel({
       </ul>
 
       <div className="rounded-lg border border-border bg-card p-4">
+        <div className="mb-3 flex flex-wrap items-end gap-2 border-b border-border pb-3">
+          <div className="w-32">
+            <label
+              className="mb-1 block text-xs text-muted-foreground"
+              htmlFor="disc-all"
+            >
+              Descuento a toda la venta %
+            </label>
+            <Input
+              id="disc-all"
+              inputMode="decimal"
+              value={allRate}
+              placeholder="0"
+              onChange={(e) => setAllRate(e.target.value)}
+              className="text-right"
+            />
+          </div>
+          <Button
+            variant="outline"
+            disabled={busy || !isRate(allRate)}
+            onClick={() => {
+              dispatch({ type: 'discountAll', discountRate: allRate });
+              setAllRate('');
+            }}
+          >
+            Aplicar a todo
+          </Button>
+          <div className="w-32">
+            <label
+              className="mb-1 block text-xs text-muted-foreground"
+              htmlFor="disc-fixed"
+            >
+              Descuento fijo ({currency})
+            </label>
+            <Input
+              id="disc-fixed"
+              inputMode="decimal"
+              value={fixedDiscount}
+              placeholder="0"
+              aria-invalid={!isFixedDiscountValid(fixedDiscount)}
+              onChange={(e) => onFixedDiscount(e.target.value)}
+              className="text-right"
+            />
+          </div>
+          <p className="basis-full text-xs text-muted-foreground">
+            El % se aplica a cada línea; el descuento fijo es un importe que se
+            reparte entre todas. Ambos se suman.
+          </p>
+        </div>
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">
             Subtotal estimado
@@ -185,7 +242,10 @@ export function CartPanel({
         <div className="mt-3 flex flex-wrap gap-2">
           <Button
             variant="outline"
-            onClick={() => dispatch({ type: 'clear' })}
+            onClick={() => {
+              dispatch({ type: 'clear' });
+              onFixedDiscount('');
+            }}
             disabled={busy}
           >
             Vaciar
@@ -203,7 +263,9 @@ export function CartPanel({
           <Button
             className="flex-1"
             onClick={onCheckout}
-            disabled={busy || !isCartValid(cart)}
+            disabled={
+              busy || !isCartValid(cart) || !isFixedDiscountValid(fixedDiscount)
+            }
           >
             {busy ? 'Preparando…' : 'Cobrar'}
           </Button>

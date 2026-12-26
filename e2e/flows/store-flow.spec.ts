@@ -163,6 +163,14 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   await page.reload();
   await page.getByRole('button', { name: 'Retomar' }).click();
   await expect(page.getByLabel('Cantidad de Agua 500 ml')).toHaveValue('2');
+
+  // Descuento general: el mismo % en todas las líneas; se deja otra vez en 0.
+  await page.getByLabel('Descuento a toda la venta %').fill('10');
+  await page.getByRole('button', { name: 'Aplicar a todo' }).click();
+  await expect(page.getByLabel('Descuento % de Agua 500 ml')).toHaveValue('10');
+  await page.getByLabel('Descuento a toda la venta %').fill('0');
+  await page.getByRole('button', { name: 'Aplicar a todo' }).click();
+  await expect(page.getByLabel('Descuento % de Agua 500 ml')).toHaveValue('0');
   await expect(
     page.getByRole('status').filter({ hasText: 'Caja abierta' }),
   ).not.toBeVisible();
@@ -432,6 +440,13 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   const quote = page.getByRole('dialog', { name: 'Cotizaciones' });
   await expect(quote.getByText(/Cotización C-0{7}1/)).toBeVisible();
   await expect(quote.getByText('S/ 4.00').first()).toBeVisible();
+  // Sin cliente no hay a quién mandarla por WhatsApp; en la lista figura vigente.
+  await expect(
+    quote.getByRole('button', { name: 'Enviar por WhatsApp' }),
+  ).toHaveCount(0);
+  await quote.getByRole('button', { name: 'Ver todas' }).click();
+  await expect(quote.getByText('Vigente')).toBeVisible();
+  await quote.getByRole('button', { name: 'Abrir' }).click();
   await quote.getByRole('button', { name: 'Pasar al carrito' }).click();
   await expect(page.getByLabel('Cantidad de Galleta')).toHaveValue(/^5/);
 
@@ -509,6 +524,14 @@ test('operación completa de una tienda', async ({ page }, testInfo) => {
   await expect(
     page.getByRole('cell', { name: /Galleta/ }).first(),
   ).toBeVisible();
+  // Análisis ABC: lo vendido aparece con su clase, rotación y días de stock.
+  await expect(
+    page.getByRole('heading', { name: 'Análisis ABC' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('columnheader', { name: 'Días de stock' }),
+  ).toBeVisible();
+  await expect(page.getByText('A', { exact: true }).first()).toBeVisible();
 
   // Gasto fijo: se anota y se registra una vez en el mes.
   await go(page, organizationId, 'expenses');

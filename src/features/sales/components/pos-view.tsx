@@ -24,7 +24,7 @@ import {
   quotesKey,
   type Layaway,
 } from '../api';
-import { cartReducer } from '../cart';
+import { cartReducer, fixedDiscountOf } from '../cart';
 import { isConnectionError } from '../offline';
 import { estimateTotal, readCatalog, refreshCatalog } from '../offline-catalog';
 import { useOfflineSales } from '../offline-hooks';
@@ -32,12 +32,18 @@ import type { Quote, Sale } from '../types';
 import { CartPanel } from './cart-panel';
 import { useHeldSales, type HeldSale } from '../held';
 import { CheckoutDialog } from './checkout-dialog';
+import {
+  APPROVAL_REQUIRED,
+  ApprovalDialog,
+} from '@/components/ui/overlays/approval-dialog';
+import { ApiError } from '@/lib/api/errors';
 import { HeldSales } from './held-sales';
 import { CatalogOrdersDialog } from './catalog-orders-dialog';
+import { GiftCardsDialog } from './gift-cards-dialog';
 import { LayawaysDialog } from './layaways-dialog';
 import { OfflineCheckoutDialog } from './offline-checkout-dialog';
 import { PendingSalesDialog } from './pending-sales-dialog';
-import { QuotesDialog } from './quotes-dialog';
+import { isOpenQuote, QuotesDialog } from './quotes-dialog';
 import { ProductSearch } from './product-search';
 import { ReceiptDialog } from './receipt-view';
 
@@ -50,9 +56,14 @@ export function PosView({ session }: { session: CashSession }) {
   const [cart, dispatch] = useReducer(cartReducer, []);
   const [customerId, setCustomerId] = useState('');
   const [coupon, setCoupon] = useState('');
+  /** Descuento de monto fijo sobre toda la venta. */
+  const [fixedDiscount, setFixedDiscount] = useState('');
+  /** Cotización abierta de la que sale esta venta; se acepta al cobrar. */
+  const [quoteId, setQuoteId] = useState('');
   const [draft, setDraft] = useState<Sale | null>(null);
   const [receiptId, setReceiptId] = useState<string | null>(null);
   const [layaways, setLayaways] = useState(false);
+  const [giftCards, setGiftCards] = useState(false);
   const [webOrders, setWebOrders] = useState(false);
   /** Separado que se está entregando con esta venta. */
   const [delivering, setDelivering] = useState<Layaway | null>(null);
@@ -66,6 +77,8 @@ export function PosView({ session }: { session: CashSession }) {
     dispatch({ type: 'clear' });
     setCustomerId('');
     setCoupon('');
+    setFixedDiscount('');
+    setQuoteId('');
   }
 
   // Si hay una venta a medias, se guarda antes para no perderla.
@@ -117,6 +130,7 @@ export function PosView({ session }: { session: CashSession }) {
       })),
     });
     setCustomerId(selected.customerId ?? '');
+    setQuoteId(isOpenQuote(selected) ? selected.id : '');
   }
 
   function deliver(selected: Layaway) {
@@ -150,18 +164,29 @@ export function PosView({ session }: { session: CashSession }) {
     (w) => w.branchId === session.branchId,
   );
 
+  const [askPin, setAskPin] = useState(false);
   const prepare = useMutation({
-    mutationFn: () =>
+    mutationFn: (pin?: string) =>
       createDraft(organizationId, {
+        ...(pin ? { approvalPin: pin } : {}),
         warehouseId: warehouse!.id,
         cashSessionId: session.id,
         customerId: customerId || undefined,
         couponCode: coupon.trim() || undefined,
+        totalDiscount: fixedDiscountOf(fixedDiscount),
+        quoteId: quoteId || undefined,
         lines: cartLines(),
       }),
-    onSuccess: setDraft,
+    onSuccess: (sale) => {
+      setAskPin(false);
+      setDraft(sale);
+    },
     onError: (error) => {
-      if (isConnectionError(error)) {
+      if (error instanceof ApiError && error.code === APPROVAL_REQUIRED) {
+        // Un descuento mayor al permitido: un encargado lo aprueba con su PIN.
+        setAskPin(true);
+        toast.error(error.message);
+      } else if (isConnectionError(error)) {
         toast.error(
           'Sin conexión con el servidor: puedes cobrar y se enviará después.',
         );
@@ -194,6 +219,8 @@ export function PosView({ session }: { session: CashSession }) {
         cashSessionId: session.id,
         customerId: customerId || undefined,
         couponCode: coupon.trim() || undefined,
+        totalDiscount: fixedDiscountOf(fixedDiscount),
+        quoteId: quoteId || undefined,
         lines: cartLines(),
       },
       payment,
@@ -203,6 +230,8 @@ export function PosView({ session }: { session: CashSession }) {
     dispatch({ type: 'clear' });
     setCustomerId('');
     setCoupon('');
+    setFixedDiscount('');
+    setQuoteId('');
     toast.success('Venta guardada: se enviará sola cuando haya conexión');
   }
 
@@ -285,6 +314,9 @@ export function PosView({ session }: { session: CashSession }) {
             </Button>
             <Button variant="outline" onClick={() => setLayaways(true)}>
               Separados y pedidos
+            </Button>
+            <Button variant="outline" onClick={() => setGiftCards(true)}>
+              Tarjetas de regalo
             </Button>
             <Button variant="outline" onClick={() => setWebOrders(true)}>
               Pedidos del catálogo
@@ -383,6 +415,8 @@ export function PosView({ session }: { session: CashSession }) {
             onCheckout={checkout}
             onHold={hold}
             onQuote={() => quote.mutate()}
+            fixedDiscount={fixedDiscount}
+            onFixedDiscount={setFixedDiscount}
           />
           <HeldSales
             sales={held.sales}
@@ -397,6 +431,11 @@ export function PosView({ session }: { session: CashSession }) {
         open={webOrders}
         onClose={() => setWebOrders(false)}
       />
+      <GiftCardsDialog
+        open={giftCards}
+        onClose={() => setGiftCards(false)}
+        cashSessionId={session.id}
+      />
       <LayawaysDialog
         open={layaways}
         onClose={() => setLayaways(false)}
@@ -409,7 +448,16 @@ export function PosView({ session }: { session: CashSession }) {
           dispatch({ type: 'clear' });
           setCustomerId('');
           setCoupon('');
+          setFixedDiscount('');
+          setQuoteId('');
         }}
+      />
+      <ApprovalDialog
+        open={askPin}
+        onClose={() => setAskPin(false)}
+        pending={prepare.isPending}
+        description="El descuento supera lo que puedes dar. Pídele a un encargado que escriba su PIN."
+        onApprove={(pin) => prepare.mutate(pin)}
       />
       <CheckoutDialog
         layaway={delivering}
@@ -422,6 +470,8 @@ export function PosView({ session }: { session: CashSession }) {
           dispatch({ type: 'clear' });
           setCustomerId('');
           setCoupon('');
+          setFixedDiscount('');
+          setQuoteId('');
           setDelivering(null);
         }}
       />

@@ -38,6 +38,12 @@ export interface DraftBody {
   cashSessionId: string;
   customerId?: string;
   couponCode?: string;
+  /** Descuento de monto fijo sobre toda la venta; el servidor lo reparte entre las líneas. */
+  totalDiscount?: string;
+  /** Cotización de la que sale la venta; queda aceptada al cobrarla. */
+  quoteId?: string;
+  /** PIN de un encargado que aprueba un descuento que el cajero no puede dar. */
+  approvalPin?: string;
   lines: Array<{
     variantId: string;
     presentationId?: string;
@@ -62,6 +68,9 @@ export const fetchQuotes = (o: string, signal?: AbortSignal) =>
     signal,
   });
 
+export const sendQuoteWhatsapp = (o: string, id: string) =>
+  api.post<{ sent: boolean }>(`${base(o)}/quotes/${id}/whatsapp`, { body: {} });
+
 export const confirmSale = (
   o: string,
   id: string,
@@ -71,6 +80,8 @@ export const confirmSale = (
   credit = false,
   rewards?: Decimal,
   layawayId?: string,
+  tip?: Decimal,
+  giftCard?: { code: string; amount: Decimal },
 ) =>
   api.post<Sale>(`${base(o)}/sales/${id}/confirm`, {
     body: {
@@ -79,6 +90,8 @@ export const confirmSale = (
       ...(credit ? { credit } : {}),
       ...(rewards ? { rewards } : {}),
       ...(layawayId ? { layawayId } : {}),
+      ...(tip ? { tip } : {}),
+      ...(giftCard ? { giftCard } : {}),
     },
     idempotencyKey,
   });
@@ -91,6 +104,7 @@ export const cancelSale = (
     methodId?: string;
     cashSessionId?: string;
     restock?: boolean;
+    approvalPin?: string;
   },
   idempotencyKey = newIdempotencyKey(),
 ) =>
@@ -224,3 +238,18 @@ export const decideCatalogOrder = (
   api.post<CatalogOrder>(`${base(o)}/catalog-orders/${id}/${action}`, {
     body: {},
   });
+
+export interface GiftCard {
+  id: string;
+  code: string;
+  initialAmount: Decimal;
+  balance: Decimal;
+  expiresAt: string | null;
+  expired: boolean;
+  createdAt: string;
+}
+
+export const lookupGiftCard = (o: string, code: string) =>
+  api.get<GiftCard>(
+    `${base(o)}/gift-cards/by-code/${encodeURIComponent(code)}`,
+  );

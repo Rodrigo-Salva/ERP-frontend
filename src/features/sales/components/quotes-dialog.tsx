@@ -8,8 +8,21 @@ import { Button } from '@/components/ui/button';
 import { EmptyBlock, QueryState } from '@/components/ui/data/query-state';
 import { Dialog } from '@/components/ui/overlays/dialog';
 import { formatQuantity } from '@/lib/money';
-import { fetchQuotes, quotesKey } from '../api';
+import { Badge } from '@/components/ui/data/badge';
+import { useApiMutation } from '@/lib/hooks/use-api-mutation';
+import { fetchQuotes, quotesKey, sendQuoteWhatsapp } from '../api';
 import type { Quote } from '../types';
+
+/** Una cotización sirve hasta su fecha de vigencia. */
+/** Se puede enviar o aceptar: sin vencer y sin venta cobrada. */
+export const isOpenQuote = (quote: Quote) =>
+  !quote.acceptedAt && Date.parse(quote.validUntil) >= Date.now();
+const statusOf = (quote: Quote) =>
+  quote.acceptedAt
+    ? ({ label: 'Aceptada', tone: 'info' } as const)
+    : isOpenQuote(quote)
+      ? ({ label: 'Vigente', tone: 'success' } as const)
+      : ({ label: 'Vencida', tone: 'neutral' } as const);
 
 function QuoteView({ quote }: { quote: Quote }) {
   const { name, money, dateTime, locale } = useOrganization();
@@ -89,6 +102,10 @@ function Body({
 }) {
   const { organizationId, money, dateTime } = useOrganization();
   const [selected, setSelected] = useState(initial);
+  const whatsapp = useApiMutation({
+    mutationFn: (quote: Quote) => sendQuoteWhatsapp(organizationId, quote.id),
+    successMessage: 'Cotización enviada por WhatsApp',
+  });
   const query = useQuery({
     queryKey: quotesKey(organizationId),
     queryFn: ({ signal }) => fetchQuotes(organizationId, signal),
@@ -103,13 +120,24 @@ function Body({
             <Button variant="outline" onClick={() => setSelected(null)}>
               Ver todas
             </Button>
+            {selected.customerId && isOpenQuote(selected) ? (
+              <Button
+                variant="outline"
+                disabled={whatsapp.isPending}
+                onClick={() => whatsapp.mutate(selected)}
+              >
+                Enviar por WhatsApp
+              </Button>
+            ) : null}
             <Button onClick={() => onUse(selected)}>Pasar al carrito</Button>
           </>
         }
       >
         <QuoteView quote={selected} />
         <p className="text-xs text-muted-foreground">
-          Al cobrar se usan los precios vigentes, no los de la cotización.
+          {selected.acceptedAt
+            ? 'Esta cotización ya se cobró.'
+            : 'Al cobrar se usan los precios vigentes, no los de la cotización; la cotización queda aceptada.'}
         </p>
       </Printable>
     );
@@ -125,7 +153,8 @@ function Body({
           {data.items.map((q) => (
             <li key={q.id} className="flex items-center gap-3 py-2 text-sm">
               <span className="mr-auto">
-                <span className="font-medium">{q.folio}</span> ·{' '}
+                <span className="font-medium">{q.folio}</span>{' '}
+                <Badge tone={statusOf(q).tone}>{statusOf(q).label}</Badge> ·{' '}
                 {q.customer?.name ?? 'Sin cliente'}
                 <span className="block text-xs text-muted-foreground">
                   {dateTime(q.createdAt)} · {money(q.total)}

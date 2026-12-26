@@ -21,9 +21,14 @@ import {
 import { useIdempotency } from '@/lib/hooks/use-idempotency';
 import { cashKeys } from '@/lib/queries/cash';
 import { usePaymentMethods } from '@/lib/queries/reference';
-import { confirmSale, fetchRewards, variantSearchKey } from '../api';
+import {
+  confirmSale,
+  fetchRewards,
+  lookupGiftCard,
+  variantSearchKey,
+} from '../api';
 import type { Layaway } from '../api';
-import type { Sale } from '../types';
+import { taxBreakdown, taxLabel, type Sale } from '../types';
 
 interface PaymentRow {
   methodId: string;
@@ -93,6 +98,12 @@ function CheckoutBody({
   const [rows, setRows] = useState<PaymentRow[]>([]);
   const [credit, setCredit] = useState(false);
   const [rewardsText, setRewardsText] = useState('');
+  const [tipText, setTipText] = useState('');
+  const [giftCode, setGiftCode] = useState('');
+  const [giftCard, setGiftCard] = useState<{
+    code: string;
+    balance: string;
+  } | null>(null);
   const customerId = draft.customerId;
   const rewards = useQuery({
     queryKey: [
@@ -122,11 +133,25 @@ function CheckoutBody({
     );
   // El adelanto del separado ya entró a la caja: solo se cobra lo que falta.
   const advance = layaway?.deposited ?? '0';
-  const toPay = subtractDecimal(subtractDecimal(draft.total, points), advance);
+  // La propina se suma a lo que paga el cliente, pero no es parte de la venta.
+  const tipInvalid = tipText !== '' && !isDecimal(tipText);
+  const tip = isDecimal(tipText) ? tipText : '0';
+  // La tarjeta de regalo cubre lo que pueda de lo que falta, sin pasar de su saldo.
+  const afterPoints = subtractDecimal(
+    subtractDecimal(draft.total, points),
+    advance,
+  );
+  const gift =
+    giftCard && compareDecimal(afterPoints, '0') > 0
+      ? compareDecimal(giftCard.balance, afterPoints) < 0
+        ? giftCard.balance
+        : afterPoints
+      : '0';
+  const toPay = addDecimal(subtractDecimal(afterPoints, gift), tip);
 
   // Primera fila por defecto: efectivo (o el primer método) por el total exacto.
   const effective: PaymentRow[] =
-    rows.length > 0 || active.length === 0
+    rows.length > 0 || active.length === 0 || compareDecimal(toPay, '0') <= 0
       ? rows
       : [
           {
@@ -148,11 +173,18 @@ function CheckoutBody({
     '0',
   );
   const diff = subtractDecimal(
-    addDecimal(addDecimal(tendered, points), advance),
-    draft.total,
+    addDecimal(addDecimal(addDecimal(tendered, points), gift), advance),
+    addDecimal(draft.total, tip),
   ); // >=0 sobra (cambio), <0 falta
   const onCredit = credit && compareDecimal(diff, '0') < 0;
   const enough = onCredit || compareDecimal(diff, '0') >= 0;
+  // La propina no se fía: tiene que salir de lo que se paga ahora.
+  const tipCovered =
+    compareDecimal(tip, '0') <= 0 ||
+    compareDecimal(
+      addDecimal(addDecimal(addDecimal(tendered, points), gift), advance),
+      tip,
+    ) >= 0;
   const methodOf = (id: string) => active.find((m) => m.id === id);
   // Un método con número de operación obligatorio no se puede cobrar sin escribirlo.
   const referenceMissing = paying.some(
@@ -189,10 +221,16 @@ function CheckoutBody({
           onCredit,
           points,
           layaway: layaway?.id,
+          tip,
+          gift: giftCard ? `${giftCard.code}:${gift}` : '',
         }),
         onCredit,
         compareDecimal(points, '0') > 0 ? points : undefined,
         layaway?.id,
+        compareDecimal(tip, '0') > 0 ? tip : undefined,
+        giftCard && compareDecimal(gift, '0') > 0
+          ? { code: giftCard.code, amount: gift }
+          : undefined,
       );
     },
     onError: (error) => {
@@ -213,6 +251,20 @@ function CheckoutBody({
     },
   });
 
+  const lookup = useApiMutation({
+    mutationFn: async () => {
+      const card = await lookupGiftCard(organizationId, giftCode.trim());
+      if (card.expired) throw new Error('La tarjeta de regalo está vencida');
+      if (compareDecimal(card.balance, '0') <= 0)
+        throw new Error('La tarjeta no tiene saldo');
+      return card;
+    },
+    onSuccess: (card) => {
+      setGiftCard({ code: card.code, balance: card.balance });
+      setRows([]);
+    },
+  });
+
   // Sin los métodos de pago no hay nada que cobrar todavía.
   if (methods.isPending)
     return <LoadingBlock label="Cargando métodos de pago" />;
@@ -228,10 +280,14 @@ function CheckoutBody({
         {compareDecimal(draft.discount, '0') > 0 ? (
           <Line label="Descuento" value={`-${money(draft.discount)}`} />
         ) : null}
-        <Line
-          label={`Impuestos (${Number(draft.taxRate)}% ${draft.taxIncluded ? 'incluidos' : 'agregados'})`}
-          value={money(draft.tax)}
-        />
+        <Line label={taxLabel(draft)} value={money(draft.tax)} />
+        {taxBreakdown(draft).map((part) => (
+          <Line
+            key={part.rate}
+            label={`Impuesto al ${part.rate}%`}
+            value={money(part.tax)}
+          />
+        ))}
         <Line label="Total a cobrar" value={money(draft.total)} strong />
         {layaway && compareDecimal(advance, '0') > 0 ? (
           <Line label="Adelanto del separado" value={`-${money(advance)}`} />
@@ -296,6 +352,49 @@ function CheckoutBody({
         ) : null}
       </fieldset>
 
+      <div className="space-y-1">
+        {giftCard ? (
+          <div className="flex items-center gap-2 text-sm">
+            <span>
+              Tarjeta {giftCard.code}: usa {money(gift)} (saldo{' '}
+              {money(giftCard.balance)})
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setGiftCard(null);
+                setGiftCode('');
+                setRows([]);
+              }}
+            >
+              Quitar tarjeta
+            </Button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-2">
+              Tarjeta de regalo
+              <Input
+                aria-label="Código de tarjeta de regalo"
+                value={giftCode}
+                onChange={(e) => setGiftCode(e.target.value)}
+                className="w-40"
+                placeholder="GC-XXXX-XXXX"
+              />
+            </label>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={giftCode.trim().length < 4 || lookup.isPending}
+              onClick={() => lookup.mutate()}
+            >
+              Aplicar tarjeta
+            </Button>
+          </div>
+        )}
+      </div>
+
       {customerId && compareDecimal(balance, '0') > 0 ? (
         <div className="space-y-1">
           <label className="flex items-center gap-2 text-sm">
@@ -320,6 +419,30 @@ function CheckoutBody({
           ) : null}
         </div>
       ) : null}
+
+      <div className="space-y-1">
+        <label className="flex items-center gap-2 text-sm">
+          Propina (opcional)
+          <Input
+            aria-label="Propina"
+            inputMode="decimal"
+            value={tipText}
+            aria-invalid={tipInvalid}
+            onChange={(e) => {
+              setTipText(e.target.value);
+              setRows([]);
+            }}
+            className="w-28 text-right"
+          />
+        </label>
+        {tipInvalid || !tipCovered ? (
+          <p role="alert" className="text-xs text-danger">
+            {tipInvalid
+              ? 'Escribe un importe válido.'
+              : 'La propina se paga en el momento, no se puede fiar.'}
+          </p>
+        ) : null}
+      </div>
 
       {draft.customerId ? (
         <label className="flex items-center gap-2 text-sm">
@@ -370,6 +493,8 @@ function CheckoutBody({
             !enough ||
             !changeOk ||
             pointsInvalid ||
+            tipInvalid ||
+            !tipCovered ||
             referenceMissing
           }
         >

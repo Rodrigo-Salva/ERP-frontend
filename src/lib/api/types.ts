@@ -112,10 +112,14 @@ export interface Customer {
   discountRate?: string;
   wholesale?: boolean;
   groupId?: string | null;
+  /** Lista de precios propia del cliente. */
+  priceListId?: string | null;
   /** Aceptó recibir avisos por WhatsApp. */
   whatsappOptIn?: boolean;
   /** Fecha de nacimiento (AAAA-MM-DD). */
   birthday?: string | null;
+  /** Se llena al borrar sus datos personales. */
+  anonymizedAt?: string | null;
   /** Deuda al fiado. */
   balance?: string;
 }

@@ -1,4 +1,5 @@
 import type { Decimal } from '@/lib/api/types';
+import { addDecimal } from '@/lib/decimal';
 
 export type SaleStatus =
   'DRAFT' | 'CONFIRMED' | 'CANCELLED' | 'PARTIAL_RETURN' | 'RETURNED';
@@ -19,6 +20,8 @@ export interface SaleLine {
   gross: Decimal;
   discount: Decimal;
   tax: Decimal;
+  /** Tasa (%) con la que se calculó la línea; las ventas antiguas no la traen. */
+  taxRate?: Decimal;
   total: Decimal;
 }
 
@@ -50,6 +53,8 @@ export interface Sale {
   change: Decimal;
   /** Parte del total que quedó como deuda del cliente. */
   credit?: Decimal;
+  /** Propina cobrada con la venta; no entra en el total. */
+  tip?: Decimal;
   storeSnapshot: { name?: string; branch?: string; address?: string | null };
   confirmedAt: string | null;
   createdAt: string;
@@ -105,6 +110,9 @@ export interface Quote {
   total: Decimal;
   createdAt: string;
   validUntil: string;
+  /** Se llena al cobrar la venta que salió de esta cotización. */
+  acceptedAt?: string | null;
+  saleId?: string | null;
   customerId: string | null;
   customer?: { name: string } | null;
   lines: Array<{
@@ -119,6 +127,39 @@ export interface Quote {
     total: Decimal;
   }>;
 }
+
+/** Texto del impuesto del documento: una tasa si todas coinciden, "varias tasas" si no. */
+export const taxLabel = (sale: {
+  taxRate: Decimal;
+  taxIncluded: boolean;
+  lines: Array<{ taxRate?: Decimal }>;
+}): string => {
+  const rates = new Set(
+    sale.lines.map((l) => Number(l.taxRate ?? sale.taxRate)),
+  );
+  const rate =
+    rates.size > 1
+      ? 'varias tasas,'
+      : `${[...rates][0] ?? Number(sale.taxRate)}%`;
+  return `Impuestos (${rate} ${sale.taxIncluded ? 'incluidos' : 'agregados'})`;
+};
+
+/** Impuesto sumado por tasa; solo tiene sentido mostrarlo si hay más de una tasa. */
+export const taxBreakdown = (sale: {
+  taxRate: Decimal;
+  lines: Array<{ taxRate?: Decimal; tax: Decimal }>;
+}): Array<{ rate: number; tax: Decimal }> => {
+  const byRate = new Map<number, Decimal>();
+  for (const line of sale.lines) {
+    const rate = Number(line.taxRate ?? sale.taxRate);
+    byRate.set(rate, addDecimal(byRate.get(rate) ?? '0', line.tax));
+  }
+  return byRate.size > 1
+    ? [...byRate]
+        .sort(([a], [b]) => b - a)
+        .map(([rate, tax]) => ({ rate, tax }))
+    : [];
+};
 
 export const variantLabel = (v: VariantHit): string =>
   v.isDefault ? v.product.name : `${v.product.name} - ${v.name}`;

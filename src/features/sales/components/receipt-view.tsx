@@ -7,7 +7,7 @@ import { Dialog } from '@/components/ui/overlays/dialog';
 import { QueryState } from '@/components/ui/data/query-state';
 import { formatQuantity } from '@/lib/money';
 import { useReceipt } from '../hooks';
-import type { Sale } from '../types';
+import { taxBreakdown, taxLabel, type Sale } from '../types';
 
 /** Recibo imprimible. No es un comprobante fiscal: así lo indica el propio documento. */
 export function ReceiptView({
@@ -75,10 +75,14 @@ export function ReceiptView({
         {/^0(\.0+)?$/.test(sale.discount) ? null : (
           <Row label="Descuento" value={`-${money(sale.discount)}`} />
         )}
-        <Row
-          label={`Impuestos (${Number(sale.taxRate)}% ${sale.taxIncluded ? 'incluidos' : 'agregados'})`}
-          value={money(sale.tax)}
-        />
+        <Row label={taxLabel(sale)} value={money(sale.tax)} />
+        {taxBreakdown(sale).map((part) => (
+          <Row
+            key={part.rate}
+            label={`Impuesto al ${part.rate}%`}
+            value={money(part.tax)}
+          />
+        ))}
         <Row label="Total" value={money(sale.total)} strong />
         {sale.payments.map((payment) => (
           <Row
@@ -87,6 +91,9 @@ export function ReceiptView({
             value={money(payment.amount)}
           />
         ))}
+        {sale.tip && /[1-9]/.test(sale.tip) ? (
+          <Row label="Propina" value={money(sale.tip)} />
+        ) : null}
         <Row label="Cambio" value={money(sale.change)} />
         {sale.credit && /[1-9]/.test(sale.credit) ? (
           <Row label="Al fiado" value={money(sale.credit)} strong />

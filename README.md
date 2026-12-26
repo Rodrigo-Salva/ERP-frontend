@@ -59,7 +59,7 @@ npm run build
 npm run test:e2e      # Playwright en un navegador real (ver abajo)
 ```
 
-Última verificación (diciembre de 2026): lint sin advertencias, tipos, 89 pruebas unitarias, build de producción y 8 pruebas E2E aprobadas.
+Última verificación (25 de diciembre de 2026): lint sin advertencias, tipos, 115 pruebas unitarias, build de producción y 20 pruebas E2E aprobadas.
 
 ### Pruebas E2E
 
