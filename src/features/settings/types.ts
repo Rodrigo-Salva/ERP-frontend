@@ -11,7 +11,9 @@ export interface OrganizationSettings {
   taxIncluded: boolean;
   discountLimit: Decimal;
   loyaltyRate: Decimal;
+  loyaltyTiers?: Array<{ name: string; minSpent: Decimal; rate: Decimal }>;
   dailyGoal: Decimal | null;
+  monthlyGoal?: Decimal | null;
   allowNegativeStock: boolean;
   blockExpiredSales: boolean;
   receiptPrefix: string;

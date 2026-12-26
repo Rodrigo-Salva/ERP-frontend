@@ -139,6 +139,89 @@ test('invitación, permisos de cajero y recuperación de contraseña', async ({
   await login(guest, cashierEmail, newPassword);
   await expect(guest).toHaveURL(/\/dashboard$/);
 
+  // El propietario define su PIN de encargado; la cajera anula una venta con él.
+  const api = `/api/bff/organizations/${organizationId}`;
+  const origin = { Origin: 'http://localhost:5174' };
+  let n = 0;
+  const call = async (
+    who: Page,
+    method: 'get' | 'post',
+    path: string,
+    data?: object,
+  ) => {
+    const response = await who.request[method](`${api}/${path}`, {
+      headers: { ...origin, 'Idempotency-Key': `e2e-pin-${unique}-${n++}` },
+      ...(data ? { data } : {}),
+    });
+    expect(response.ok(), `${path}: ${await response.text()}`).toBe(true);
+    return (await response.json()) as Record<string, unknown> & {
+      id: string;
+      variantId: string;
+      items: Array<{ id: string; isCash: boolean }>;
+    };
+  };
+  await page.goto(`/${organizationId}/settings`);
+  await page.getByRole('tab', { name: 'Seguridad' }).click();
+  await page.getByLabel('Nuevo PIN').fill('4821');
+  await page.getByRole('button', { name: 'Guardar PIN' }).click();
+  await expect(page.getByText('PIN guardado')).toBeVisible();
+
+  const unit = await call(page, 'post', 'units', {
+    code: 'UND',
+    name: 'Unidad',
+    precision: 0,
+  });
+  const product = await call(page, 'post', 'products', {
+    name: 'Regla',
+    sku: 'REGLA',
+    unitId: unit.id,
+    cost: '1.00',
+    price: '5.00',
+  });
+  const warehouse = (await call(page, 'get', 'warehouses')).items[0]!;
+  const register = (await call(page, 'get', 'cash-registers')).items[0]!;
+  await call(page, 'post', 'inventory/adjustments', {
+    warehouseId: warehouse.id,
+    variantId: product.variantId,
+    delta: '5',
+    unitCost: '1.00',
+    reason: 'Ingreso inicial',
+  });
+  const till = await call(guest, 'post', 'cash-sessions', {
+    cashRegisterId: register.id,
+    opening: '0.00',
+  });
+  const cash = (await call(guest, 'get', 'payment-methods')).items.find(
+    (m) => m.isCash,
+  )!;
+  const draft = await call(guest, 'post', 'sales', {
+    warehouseId: warehouse.id,
+    cashSessionId: till.id,
+    lines: [{ variantId: product.variantId, quantity: '1', discountRate: '0' }],
+  });
+  await call(guest, 'post', `sales/${draft.id}/confirm`, {
+    payments: [{ methodId: cash.id, amount: '5.00' }],
+  });
+
+  await guest.goto(`/${organizationId}/sales/history`);
+  await guest.getByRole('button', { name: 'Anular' }).first().click();
+  const cancel = guest.getByRole('dialog', { name: 'Anular venta' });
+  await cancel.getByLabel('Método de reembolso').click();
+  await guest.getByRole('option', { name: /Efectivo/ }).click();
+  await cancel.getByLabel('Motivo').fill('Error del cajero');
+  await cancel.getByRole('button', { name: 'Anular venta' }).click();
+  // Sin permiso propio, el servidor pide la autorización de un encargado.
+  const approval = guest.getByRole('dialog', {
+    name: 'Autorización del encargado',
+  });
+  await expect(approval).toBeVisible();
+  await approval.getByLabel('PIN del encargado').fill('9999');
+  await approval.getByRole('button', { name: 'Autorizar' }).click();
+  await expect(guest.getByText('PIN de encargado incorrecto')).toBeVisible();
+  await approval.getByLabel('PIN del encargado').fill('4821');
+  await approval.getByRole('button', { name: 'Autorizar' }).click();
+  await expect(guest.getByText('Venta anulada')).toBeVisible();
+
   // El propietario ve la invitación aceptada y la auditoría de los accesos.
   await page.goto(`/${organizationId}/audit`);
   await expect(page.getByText('invitation.accepted')).toBeVisible();

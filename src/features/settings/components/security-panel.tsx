@@ -1,8 +1,14 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { useState } from 'react';
+import { useOrganization } from '@/components/providers/organization-context';
+import { api } from '@/lib/api/client';
 import { Badge } from '@/components/ui/data/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -25,6 +31,96 @@ export function SecurityPanel() {
     queryKey: KEY,
     queryFn: ({ signal }) => fetchTwoFactor(signal),
   });
+  const { isManager } = useOrganization();
+  return (
+    <div className="space-y-4">
+      {isManager ? <ApprovalPinCard /> : null}
+      <TwoFactorCard status={status} />
+    </div>
+  );
+}
+
+/** PIN con el que un encargado autoriza lo que un cajero no puede hacer solo. */
+function ApprovalPinCard() {
+  const { organizationId } = useOrganization();
+  const queryClient = useQueryClient();
+  const key = ['organizations', organizationId, 'approval-pin'] as const;
+  const [pin, setPin] = useState('');
+  const state = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }) =>
+      api.get<{ configured: boolean }>(
+        `/organizations/${organizationId}/approval-pin`,
+        { signal },
+      ),
+  });
+  const base = `/organizations/${organizationId}/approval-pin`;
+  const save = useApiMutation({
+    mutationFn: () => api.post<unknown>(base, { body: { pin } }),
+    successMessage: 'PIN guardado',
+    onSuccess: () => {
+      setPin('');
+      void queryClient.invalidateQueries({ queryKey: key });
+    },
+  });
+  const clear = useApiMutation({
+    mutationFn: () => api.post<unknown>(`${base}/clear`, { body: {} }),
+    successMessage: 'PIN quitado',
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: key }),
+  });
+  return (
+    <Card className="max-w-xl space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold">PIN de encargado</h2>
+          <p className="text-sm text-muted-foreground">
+            Con este PIN autorizas en el momento un descuento mayor al
+            permitido, una devolución o una anulación que un cajero no puede
+            hacer solo. Son de 4 a 8 números; no lo compartas.
+          </p>
+        </div>
+        <Badge tone={state.data?.configured ? 'success' : 'neutral'}>
+          {state.data?.configured ? 'Definido' : 'Sin definir'}
+        </Badge>
+      </div>
+      <FormField id="sec-pin" label="Nuevo PIN">
+        <Input
+          id="sec-pin"
+          type="password"
+          inputMode="numeric"
+          autoComplete="off"
+          value={pin}
+          onChange={(e) =>
+            setPin(e.target.value.replace(/\D/g, '').slice(0, 8))
+          }
+        />
+      </FormField>
+      <div className="flex gap-2">
+        <Button
+          onClick={() => save.mutate()}
+          disabled={!/^\d{4,8}$/.test(pin) || save.isPending}
+        >
+          Guardar PIN
+        </Button>
+        {state.data?.configured ? (
+          <Button
+            variant="outline"
+            onClick={() => clear.mutate()}
+            disabled={clear.isPending}
+          >
+            Quitar PIN
+          </Button>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
+
+function TwoFactorCard({
+  status,
+}: {
+  status: UseQueryResult<Awaited<ReturnType<typeof fetchTwoFactor>>>;
+}) {
   return (
     <QueryState query={status}>
       {(s) => (

@@ -20,6 +20,30 @@ import {
 } from '../api';
 import type { OrganizationSettings } from '../types';
 
+const TIER_ROWS = 3;
+/** Una fila de nivel: vacía (sin nombre) no cuenta; con nombre pide gasto y porcentaje. */
+const tierRow = z
+  .object({
+    name: z.string().trim().max(80),
+    minSpent: z.string().trim(),
+    rate: z.string().trim(),
+  })
+  .superRefine((row, ctx) => {
+    if (!row.name) return;
+    if (!/^\d{1,12}(\.\d{1,4})?$/.test(row.minSpent))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['minSpent'],
+        message: 'Un número',
+      });
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(row.rate) || Number(row.rate) > 100)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['rate'],
+        message: 'Entre 0 y 100',
+      });
+  });
+
 const schema = z.object({
   name: requiredText('el nombre'),
   currency: z
@@ -34,7 +58,13 @@ const schema = z.object({
   taxIncluded: z.boolean(),
   discountLimit: percentage,
   loyaltyRate: percentage,
+  tiers: z.array(tierRow).length(TIER_ROWS),
   dailyGoal: z
+    .string()
+    .trim()
+    .regex(/^(\d{1,12}(\.\d{1,4})?)?$/, 'Un número')
+    .refine((v) => v === '' || Number(v) > 0, 'Debe ser mayor que 0'),
+  monthlyGoal: z
     .string()
     .trim()
     .regex(/^(\d{1,12}(\.\d{1,4})?)?$/, 'Un número')
@@ -95,7 +125,18 @@ function Form({ initial }: { initial: OrganizationSettings }) {
       taxIncluded: initial.taxIncluded,
       discountLimit: String(Number(initial.discountLimit)),
       loyaltyRate: String(Number(initial.loyaltyRate ?? 0)),
+      tiers: Array.from({ length: TIER_ROWS }, (_, i) => {
+        const tier = initial.loyaltyTiers?.[i];
+        return {
+          name: tier?.name ?? '',
+          minSpent: tier ? String(Number(tier.minSpent)) : '',
+          rate: tier ? String(Number(tier.rate)) : '',
+        };
+      }),
       dailyGoal: initial.dailyGoal ? String(Number(initial.dailyGoal)) : '',
+      monthlyGoal: initial.monthlyGoal
+        ? String(Number(initial.monthlyGoal))
+        : '',
       allowNegativeStock: initial.allowNegativeStock,
       blockExpiredSales: initial.blockExpiredSales,
       whatsappOrderUpdates: initial.whatsappOrderUpdates,
@@ -112,9 +153,18 @@ function Form({ initial }: { initial: OrganizationSettings }) {
   const mutation = useApiMutation({
     mutationFn: (raw: Values) => {
       const v = schema.parse(raw);
+      const { tiers, ...rest } = v;
       return updateSettings(organizationId, {
-        ...v,
+        ...rest,
+        loyaltyTiers: tiers
+          .filter((t) => t.name)
+          .map((t) => ({
+            name: t.name,
+            minSpent: t.minSpent,
+            rate: t.rate,
+          })),
         dailyGoal: v.dailyGoal || null,
+        monthlyGoal: v.monthlyGoal || null,
         catalogSlug: v.catalogSlug || null,
         whatsappOwnerPhone: v.whatsappOwnerPhone || null,
         moneyPrecision: Number(v.moneyPrecision),
@@ -215,6 +265,46 @@ function Form({ initial }: { initial: OrganizationSettings }) {
               {...form.register('loyaltyRate')}
             />
           </FormField>
+          <fieldset className="space-y-2 sm:col-span-2">
+            <legend className="text-sm font-medium">
+              Niveles de clientes (opcional)
+            </legend>
+            <p className="text-xs text-muted-foreground">
+              Al gastar el monto indicado, el cliente sube de nivel y gana ese
+              porcentaje en vez del general. Deja el nombre vacío para no usar
+              la fila.
+            </p>
+            {Array.from({ length: TIER_ROWS }, (_, i) => (
+              <div key={i} className="grid grid-cols-3 gap-2">
+                <Input
+                  aria-label={`Nivel ${i + 1}: nombre`}
+                  placeholder="Nombre (p. ej. Plata)"
+                  {...form.register(`tiers.${i}.name`)}
+                />
+                <Input
+                  aria-label={`Nivel ${i + 1}: gasto mínimo`}
+                  inputMode="decimal"
+                  placeholder="Gasto mínimo"
+                  {...form.register(`tiers.${i}.minSpent`)}
+                />
+                <Input
+                  aria-label={`Nivel ${i + 1}: % de puntos`}
+                  inputMode="decimal"
+                  placeholder="% de puntos"
+                  {...form.register(`tiers.${i}.rate`)}
+                />
+                {(errors.tiers?.[i]?.minSpent || errors.tiers?.[i]?.rate) && (
+                  <p
+                    role="alert"
+                    className="col-span-3 text-xs text-destructive"
+                  >
+                    {errors.tiers?.[i]?.minSpent?.message ??
+                      errors.tiers?.[i]?.rate?.message}
+                  </p>
+                )}
+              </div>
+            ))}
+          </fieldset>
           <FormField
             id="o-goal"
             label="Meta de ventas por día (opcional)"
@@ -224,6 +314,17 @@ function Form({ initial }: { initial: OrganizationSettings }) {
               id="o-goal"
               inputMode="decimal"
               {...form.register('dailyGoal')}
+            />
+          </FormField>
+          <FormField
+            id="o-goal-month"
+            label="Meta de ventas por mes (opcional)"
+            error={errors.monthlyGoal?.message}
+          >
+            <Input
+              id="o-goal-month"
+              inputMode="decimal"
+              {...form.register('monthlyGoal')}
             />
           </FormField>
         </div>
@@ -278,7 +379,9 @@ function Form({ initial }: { initial: OrganizationSettings }) {
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" {...form.register('whatsappOwnerAlerts')} />
-          Avisarme a mí si una caja cierra con diferencia o baja el stock
+          Avisarme a mí si una caja cierra con diferencia, baja el stock o hay
+          pagos a proveedores vencidos o por vencer; y mandarme cada noche el
+          resumen del día
         </label>
         <FormField
           id="o-owner-phone"
