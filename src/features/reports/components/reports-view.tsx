@@ -7,6 +7,7 @@ import { AreaChart } from '@/components/charts/area-chart';
 import { ChartCard, ChartEmpty } from '@/components/charts/chart-card';
 import { ColumnChart } from '@/components/charts/column-chart';
 import { DonutChart } from '@/components/charts/donut-chart';
+import { addDecimal } from '@/lib/decimal';
 import {
   seriesToColumns,
   shortLabel,
@@ -196,6 +197,20 @@ function SalesTab({ filters }: { filters: ReportFilters }) {
                 value={money(r.averageTicket)}
                 hint={`Descuentos ${money(r.discount)} · impuestos netos ${money(r.netTax)}`}
               />
+              {r.tips && /[1-9]/.test(r.tips) ? (
+                <Stat label="Propinas" value={money(r.tips)} />
+              ) : null}
+              {r.taxByRate && r.taxByRate.length > 1 ? (
+                <Stat
+                  label="Impuesto por tasa"
+                  value={money(
+                    r.taxByRate.reduce((sum, t) => addDecimal(sum, t.tax), '0'),
+                  )}
+                  hint={r.taxByRate
+                    .map((t) => `${Number(t.rate)}%: ${money(t.tax)}`)
+                    .join(' · ')}
+                />
+              ) : null}
               {r.profit !== undefined && r.cost !== undefined ? (
                 <>
                   <Stat

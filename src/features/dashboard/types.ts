@@ -60,6 +60,11 @@ export interface DashboardData {
   trend?: Series;
   period: { from: string; to: string };
   timeZone: string;
+  /** Metas de Configuración con lo vendido; null si no hay meta. */
+  goals?: {
+    daily: { goal: Decimal; sold: Decimal } | null;
+    monthly: { goal: Decimal; sold: Decimal } | null;
+  };
   sales: SalesSummary;
   openCashSessions: number;
   lowStockAlerts: number;

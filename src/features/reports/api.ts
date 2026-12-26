@@ -21,9 +21,13 @@ export interface SalesReport {
   discount: Decimal;
   /** Lo vendido al fiado. */
   credit?: Decimal;
+  /** Propinas cobradas; no forman parte de las ventas. */
+  tips?: Decimal;
   salesTotal: Decimal;
   returnsTotal: Decimal;
   netTax: Decimal;
+  /** Impuesto cobrado por tasa, antes de descontar devoluciones. */
+  taxByRate?: Array<{ rate: Decimal; tax: Decimal; total: Decimal }>;
   netTotal: Decimal;
   netSalesExcludingTax: Decimal;
   /** Solo para roles que ven costos. */
@@ -167,6 +171,33 @@ export const fetchProductInsights = (
   signal?: AbortSignal,
 ) =>
   api.get<ProductInsights>(`/organizations/${o}/product-insights`, {
+    query: { days: query.days, branchId: query.branchId || undefined },
+    signal,
+  });
+
+export interface AbcReport {
+  days: number;
+  items: Array<{
+    variantId: string;
+    sku: string;
+    name: string;
+    abc: 'A' | 'B' | 'C';
+    revenue: Decimal;
+    share: Decimal;
+    units: Decimal;
+    stock: Decimal;
+    rotation: Decimal | null;
+    daysOfStock: Decimal | null;
+  }>;
+  summary: { a: number; b: number; c: number };
+}
+
+export const fetchAbc = (
+  o: string,
+  query: { days: string; branchId?: string },
+  signal?: AbortSignal,
+) =>
+  api.get<AbcReport>(`/organizations/${o}/abc`, {
     query: { days: query.days, branchId: query.branchId || undefined },
     signal,
   });

@@ -46,6 +46,52 @@ interface DashboardViewProps {
   locale: string;
 }
 
+/** Avance hacia una meta de ventas: barra y porcentaje (puede pasar de 100 %). */
+function GoalCard({
+  label,
+  goal,
+  sold,
+  money,
+}: {
+  label: string;
+  goal: string;
+  sold: string;
+  money: (value: string) => string;
+}) {
+  const target = Number(goal);
+  const done = Number(sold);
+  const percent =
+    target > 0 ? Math.max(0, Math.round((done / target) * 100)) : 0;
+  return (
+    <Card className="min-w-0 space-y-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-sm font-medium text-muted-foreground">{label}</p>
+        <p className="text-sm font-semibold tabular-nums">{percent} %</p>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.min(percent, 100)}
+        className="h-2 overflow-hidden rounded-full bg-muted"
+      >
+        <div
+          className={cn(
+            'h-full rounded-full',
+            percent >= 100 ? 'bg-green-600' : 'bg-primary',
+          )}
+          style={{ width: `${Math.min(percent, 100)}%` }}
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {money(sold)} de {money(goal)}
+        {percent >= 100 ? ' · ¡meta lograda!' : ''}
+      </p>
+    </Card>
+  );
+}
+
 function Stat({
   icon: Icon,
   label,
@@ -244,6 +290,29 @@ export function DashboardView({
               />
             ) : null}
           </div>
+          {data.goals?.daily || data.goals?.monthly ? (
+            <section
+              aria-label="Metas de ventas"
+              className="grid gap-4 sm:grid-cols-2"
+            >
+              {data.goals.daily ? (
+                <GoalCard
+                  label="Meta del día"
+                  goal={data.goals.daily.goal}
+                  sold={data.goals.daily.sold}
+                  money={money}
+                />
+              ) : null}
+              {data.goals.monthly ? (
+                <GoalCard
+                  label="Meta del mes"
+                  goal={data.goals.monthly.goal}
+                  sold={data.goals.monthly.sold}
+                  money={money}
+                />
+              ) : null}
+            </section>
+          ) : null}
           {operations.length > 0 ? (
             <section aria-label="Hoy en tu negocio" className="space-y-3">
               <h2 className="text-sm font-semibold text-muted-foreground">
