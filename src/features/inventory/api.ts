@@ -76,8 +76,10 @@ export const transitionTransfer = (
   id: string,
   action: 'send' | 'receive' | 'cancel',
   idempotencyKey = newIdempotencyKey(),
+  /** Solo al recibir: lo que llegó de cada artículo; sin esto se recibe todo. */
+  received?: Array<{ variantId: string; received: string }>,
 ) =>
   api.post<Transfer>(`${base(o)}/transfers/${id}/${action}`, {
-    body: {},
+    body: received ? { lines: received } : {},
     idempotencyKey,
   });

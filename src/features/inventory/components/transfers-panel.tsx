@@ -43,6 +43,7 @@ export function TransfersPanel() {
   const { organizationId, locale, dateTime } = useOrganization();
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
+  const [receiving, setReceiving] = useState<Transfer | null>(null);
   const idem = useIdempotency();
   const params = { page, limit: LIMIT };
   const query = useQuery({
@@ -54,15 +55,18 @@ export function TransfersPanel() {
     mutationFn: ({
       transfer,
       action,
+      received,
     }: {
       transfer: Transfer;
       action: 'send' | 'receive' | 'cancel';
+      received?: Array<{ variantId: string; received: string }>;
     }) =>
       transitionTransfer(
         organizationId,
         transfer.id,
         action,
-        idem.keyFor({ id: transfer.id, action }),
+        idem.keyFor({ id: transfer.id, action, received }),
+        received,
       ),
     invalidate: [inventoryPrefix(organizationId)],
     successMessage: 'Transferencia actualizada',
@@ -114,6 +118,14 @@ export function TransfersPanel() {
                         <span key={l.variantId} className="block">
                           {formatQuantity(l.quantity, locale)} ×{' '}
                           {l.name ?? l.sku}
+                          {l.missing && Number(l.missing) > 0 ? (
+                            <span className="text-xs text-danger">
+                              {' '}
+                              (llegaron{' '}
+                              {formatQuantity(l.received ?? '0', locale)};
+                              faltaron {formatQuantity(l.missing, locale)})
+                            </span>
+                          ) : null}
                         </span>
                       ))}
                     </TD>
@@ -141,9 +153,7 @@ export function TransfersPanel() {
                             size="sm"
                             variant="outline"
                             disabled={move.isPending}
-                            onClick={() =>
-                              move.mutate({ transfer: t, action: 'receive' })
-                            }
+                            onClick={() => setReceiving(t)}
                           >
                             Recibir
                           </Button>
@@ -176,7 +186,97 @@ export function TransfersPanel() {
         )}
       </QueryState>
       <TransferDialog open={creating} onClose={() => setCreating(false)} />
+      <ReceiveDialog
+        transfer={receiving}
+        pending={move.isPending}
+        onClose={() => setReceiving(null)}
+        onConfirm={(transfer, received) =>
+          move.mutate(
+            { transfer, action: 'receive', received },
+            { onSuccess: () => setReceiving(null) },
+          )
+        }
+      />
     </div>
+  );
+}
+
+/** Recepción: por defecto llega todo; se corrige lo que faltó y eso vuelve al origen. */
+function ReceiveDialog({
+  transfer,
+  pending,
+  onClose,
+  onConfirm,
+}: {
+  transfer: Transfer | null;
+  pending: boolean;
+  onClose: () => void;
+  onConfirm: (
+    transfer: Transfer,
+    received: Array<{ variantId: string; received: string }>,
+  ) => void;
+}) {
+  const { locale } = useOrganization();
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [seen, setSeen] = useState<string | null>(null);
+  // Cada vez que se abre otra transferencia se parte de "llegó todo".
+  if (transfer && seen !== transfer.id) {
+    setSeen(transfer.id);
+    setValues(
+      Object.fromEntries(transfer.lines.map((l) => [l.variantId, l.quantity])),
+    );
+  }
+  if (!transfer && seen !== null) setSeen(null);
+
+  const valid = (line: Transfer['lines'][number]) => {
+    const value = values[line.variantId] ?? '';
+    return (
+      /^(0|[1-9]\d{0,11})(\.\d{1,3})?$/.test(value) &&
+      Number(value) <= Number(line.quantity)
+    );
+  };
+
+  return (
+    <FormDialog
+      open={transfer !== null}
+      onClose={onClose}
+      title="Recibir transferencia"
+      submitLabel="Confirmar recepción"
+      description="Indica cuánto llegó de cada artículo. Lo que falte vuelve al almacén de origen."
+      pending={pending}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!transfer || !transfer.lines.every(valid)) return;
+        onConfirm(
+          transfer,
+          transfer.lines.map((l) => ({
+            variantId: l.variantId,
+            received: values[l.variantId]!,
+          })),
+        );
+      }}
+    >
+      {transfer?.lines.map((line) => (
+        <div key={line.variantId} className="flex items-center gap-2">
+          <span className="flex-1 text-sm">
+            {line.name ?? line.sku}
+            <span className="block text-xs text-muted-foreground">
+              Enviado: {formatQuantity(line.quantity, locale)}
+            </span>
+          </span>
+          <Input
+            aria-label={`Llegaron de ${line.name ?? line.sku}`}
+            inputMode="decimal"
+            value={values[line.variantId] ?? ''}
+            aria-invalid={!valid(line)}
+            onChange={(e) =>
+              setValues({ ...values, [line.variantId]: e.target.value })
+            }
+            className="w-24 text-right"
+          />
+        </div>
+      ))}
+    </FormDialog>
   );
 }
 

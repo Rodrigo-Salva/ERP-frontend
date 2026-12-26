@@ -53,6 +53,9 @@ export interface Transfer {
     quantity: Decimal;
     sku: string | null;
     name: string | null;
+    /** Solo tras recibir: lo que llegó y lo que faltó (volvió al origen). */
+    received?: Decimal;
+    missing?: Decimal;
   }>;
 }
 
